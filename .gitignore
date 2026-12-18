@@ -13,3 +13,7 @@
 *.aab
 # Modelos ML descargados (pesan cientos de MB; no van al repo)
 /app/src/main/assets/models/
+/dist/
+# sherpa-onnx: lo descarga app/build.gradle.kts
+/app/libs/*.aar
+/app/libs/*.part

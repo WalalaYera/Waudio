@@ -7,13 +7,14 @@ Grabadora de voz para Android que transcribe en el teléfono, describe los sonid
 
 ## Estado
 
-Esqueleto funcional. Ya graba, guarda en la biblioteca, reproduce y guarda los ajustes. Los modelos de IA todavía son de prueba (`StubModels`): devuelven texto de ejemplo.
+Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx) y Silero VAD. El modelo de Whisper (358 MB) se descarga desde Ajustes la primera vez. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
 
 ## Stack
 
 - Kotlin, Jetpack Compose, Material 3
 - Room (grabaciones y tramos de la transcripción), DataStore (ajustes)
 - MediaRecorder (AAC/M4A) y MediaPlayer
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 (ONNX Runtime): Whisper-small int8 y Silero VAD. El AAR lo descarga Gradle al configurar el proyecto (no va en el repo)
 - minSdk 26, targetSdk 34, AGP 8.5, Kotlin 2.0, Gradle 8.7, JDK 17+
 
 ## Estructura
@@ -25,7 +26,9 @@ app/src/main/java/com/woicerec/app/
 ├── data/                    Room (Recording, Segment), SettingsRepository
 ├── ml/
 │   ├── Models.kt            Contratos: VoiceActivityDetector, Transcriber, SoundTagger, NoiseSuppressor
-│   ├── StubModels.kt        Implementaciones de prueba
+│   ├── SherpaModels.kt      SileroVad y WhisperTranscriber (sherpa-onnx)
+│   ├── ModelManager.kt      Descarga y verificación de modelos grandes
+│   ├── StubModels.kt        Implementaciones de prueba (etiquetas de sonido)
 │   ├── AudioDecoder.kt      Archivo a PCM float mono 16 kHz
 │   └── AnalysisPipeline.kt  VAD, luego voz a ASR y resto a etiquetas de sonido; une en una línea de tiempo
 └── ui/                      library, recorder, player, settings, theme
@@ -36,12 +39,14 @@ app/src/main/java/com/woicerec/app/
 Abrir la carpeta en Android Studio, o desde la terminal:
 
 ```
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
+
+Genera un APK por arquitectura en `app/build/outputs/apk/release/`. En el teléfono se instala `app-arm64-v8a-release.apk`. Las versiones de prueba van firmadas con la llave de debug.
 
 ## Próximos pasos
 
-1. Integrar Silero VAD y Whisper-small (sherpa-onnx o whisper.cpp) en lugar de los stubs.
+1. Medir velocidad y calidad de Whisper-small en teléfonos reales; si es lento, probar Whisper-base o Parakeet.
 2. Integrar CED-tiny o YAMNet para etiquetar sonidos.
 3. Supresión de ruido al reproducir con RNNoise: pasar de MediaPlayer a decodificar a PCM y reproducir con AudioTrack o Media3.
 4. Descargar los modelos bajo demanda (no van en el APK).

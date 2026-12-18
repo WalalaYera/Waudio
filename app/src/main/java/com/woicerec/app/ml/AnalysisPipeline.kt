@@ -1,5 +1,6 @@
 package com.woicerec.app.ml
 
+import android.util.Log
 import com.woicerec.app.data.AnalysisStatus
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.RecordingRepository
@@ -17,10 +18,12 @@ import kotlinx.coroutines.withContext
  * 4. Tramos sin voz (de al menos [MIN_SOUND_MS]) -> [SoundTagger].
  * 5. Unir todo en una línea de tiempo ordenada y guardarla.
  *
+ * Si falta el modelo, la grabación queda en NEEDS_MODEL y se puede analizar después.
  * Pendiente: mover a WorkManager para que siga si la app se cierra.
  */
 class AnalysisPipeline(
     private val repository: RecordingRepository,
+    private val models: ModelManager,
     private val vad: VoiceActivityDetector,
     private val transcriber: Transcriber,
     private val soundTagger: SoundTagger,
@@ -28,6 +31,10 @@ class AnalysisPipeline(
 
     suspend fun analyze(recordingId: Long, settings: AppSettings) = withContext(Dispatchers.Default) {
         val rec = repository.get(recordingId) ?: return@withContext
+        if (!models.isReady(ModelManager.WHISPER_SMALL)) {
+            repository.update(rec.copy(status = AnalysisStatus.NEEDS_MODEL, progress = 0))
+            return@withContext
+        }
         repository.update(rec.copy(status = AnalysisStatus.PROCESSING, progress = 0))
         try {
             val pcm = AudioDecoder.decodeToMono16k(rec.filePath)
@@ -69,6 +76,7 @@ class AnalysisPipeline(
             segments.sortBy { it.startMs }
             repository.saveAnalysis(recordingId, segments, summarize(segments))
         } catch (e: Exception) {
+            Log.e("AnalysisPipeline", "Falló el análisis de $recordingId", e)
             repository.get(recordingId)?.let { repository.update(it.copy(status = AnalysisStatus.FAILED)) }
         }
     }

@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 
 /** Estado del análisis (VAD + transcripción + etiquetas de sonido) de una grabación. */
-enum class AnalysisStatus { PENDING, PROCESSING, DONE, FAILED }
+/** NEEDS_MODEL: no se pudo transcribir porque falta descargar el modelo. */
+enum class AnalysisStatus { PENDING, PROCESSING, DONE, FAILED, NEEDS_MODEL }
 
 @Entity(tableName = "recordings")
 data class Recording(

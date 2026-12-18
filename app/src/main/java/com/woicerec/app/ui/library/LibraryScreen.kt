@@ -129,6 +129,7 @@ private fun meta(rec: Recording): String {
     return when (rec.status) {
         AnalysisStatus.PROCESSING -> "$base · procesando ${rec.progress}%"
         AnalysisStatus.FAILED -> "$base · error al analizar"
+        AnalysisStatus.NEEDS_MODEL -> "$base · sin transcribir"
         else -> base
     }
 }

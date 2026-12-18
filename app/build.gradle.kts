@@ -1,8 +1,31 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// sherpa-onnx (Whisper + Silero VAD sobre ONNX Runtime) no está en Maven Central.
+// El AAR oficial pesa 55 MB, así que no va al repo: se descarga de la release de
+// GitHub la primera vez que se configura el proyecto y se verifica su SHA-256.
+val sherpaVersion = "2.0.4"
+val sherpaSha256 = "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc"
+val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
+if (!sherpaAar.exists()) {
+    sherpaAar.parentFile.mkdirs()
+    val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
+    logger.lifecycle("Descargando $url")
+    val tmp = File(sherpaAar.path + ".part")
+    URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+    val hash = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes()).joinToString("") { "%02x".format(it) }
+    if (hash != sherpaSha256) {
+        tmp.delete()
+        throw GradleException("SHA-256 de sherpa-onnx no coincide: $hash")
+    }
+    tmp.renameTo(sherpaAar)
 }
 
 android {
@@ -13,12 +36,14 @@ android {
         applicationId = "com.woicerec.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
         release {
+            // Versiones de prueba: firmadas con la llave de debug. Cambiar antes de publicar en Play.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -35,6 +60,23 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    // Un APK por arquitectura. arm64: casi todos los teléfonos actuales. x86_64: emulador.
+    // Se omite armeabi-v7a: Whisper-small sería demasiado lento en esos equipos.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+    packaging {
+        jniLibs {
+            // La API Kotlin usa solo libsherpa-onnx-jni + libonnxruntime.
+            // Las APIs C y C++ vienen en el AAR pero nada las carga: ~16 MB menos.
+            excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
     }
 }
 
@@ -59,6 +101,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    implementation(files(sherpaAar))
 
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)

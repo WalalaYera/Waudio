@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -49,6 +50,7 @@ import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.theme.SoundColor
 import com.woicerec.app.ui.theme.toFamily
@@ -63,6 +65,7 @@ fun PlayerScreen(
     val rec by vm.recording.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val modelState by vm.modelState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -81,11 +84,29 @@ fun PlayerScreen(
         val segments = rec?.segments.orEmpty()
         val shown = segments.filter { it.kind == if (tab == 0) SegmentKind.SPEECH else SegmentKind.SOUND }
         Column(Modifier.weight(1f)) {
+            val status = rec?.recording?.status
+            val modelReady = modelState is ModelState.Ready
             when {
-                rec?.recording?.status == AnalysisStatus.PROCESSING ->
-                    Placeholder("Analizando… ${rec?.recording?.progress ?: 0}%")
+                status == AnalysisStatus.PROCESSING ->
+                    Placeholder("Transcribiendo… ${rec?.recording?.progress ?: 0}%")
+                status in listOf(AnalysisStatus.NEEDS_MODEL, AnalysisStatus.FAILED, AnalysisStatus.PENDING) ->
+                    Column(Modifier.padding(24.dp)) {
+                        Text(
+                            when {
+                                !modelReady -> "Descarga el modelo de transcripción en Ajustes para transcribir esta grabación."
+                                status == AnalysisStatus.FAILED -> "No se pudo transcribir esta grabación."
+                                else -> "Esta grabación no está transcrita."
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (modelReady) {
+                            Button(onClick = vm::analyze, modifier = Modifier.padding(top = 12.dp)) {
+                                Text("Transcribir ahora")
+                            }
+                        }
+                    }
                 shown.isEmpty() ->
-                    Placeholder(if (tab == 0) "Sin transcripción" else "Sin sonidos detectados")
+                    Placeholder(if (tab == 0) "No se detectó voz" else "Sin sonidos detectados")
                 else -> Transcript(
                     segments = shown,
                     positionMs = ui.positionMs,

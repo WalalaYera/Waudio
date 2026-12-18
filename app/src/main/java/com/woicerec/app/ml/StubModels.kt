@@ -32,11 +32,9 @@ object StubModels {
         }
     }
 
+    /** No etiqueta nada hasta integrar YAMNet o CED: mejor vacío que inventado. */
     val soundTagger = object : SoundTagger {
-        override suspend fun tag(pcm: FloatArray): List<SoundTag> {
-            delay(100)
-            return listOf(SoundTag("Ruido de fondo", 0.6f))
-        }
+        override suspend fun tag(pcm: FloatArray): List<SoundTag> = emptyList()
     }
 
     /** No hace nada: deja el audio igual. */

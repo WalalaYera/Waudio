@@ -34,8 +34,9 @@ data class PlaybackUi(
     val voiceOnly: Boolean = false,
 )
 
-class PlayerViewModel(app: WoiceRecApp, private val id: Long) : ViewModel() {
+class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : ViewModel() {
     private val c = app.container
+    val modelState = c.models.whisperState
     private val player = AudioPlayer()
     private var ticker: Job? = null
 
@@ -77,6 +78,11 @@ class PlayerViewModel(app: WoiceRecApp, private val id: Long) : ViewModel() {
         val next = SPEEDS[(SPEEDS.indexOf(_ui.value.speed) + 1) % SPEEDS.size]
         player.setSpeed(next)
         _ui.update { it.copy(speed = next) }
+    }
+
+    /** Transcribe de nuevo (o por primera vez). Corre en el ámbito de la app. */
+    fun analyze() {
+        app.appScope.launch { c.pipeline.analyze(id, settings.value) }
     }
 
     fun toggleVoiceOnly() = _ui.update { it.copy(voiceOnly = !it.voiceOnly) }

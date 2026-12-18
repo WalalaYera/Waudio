@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -27,12 +31,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.data.AppSettings
-import com.woicerec.app.data.AsrModel
 import com.woicerec.app.data.AudioQuality
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.ThemeMode
 import com.woicerec.app.data.TranscriptFont
+import com.woicerec.app.ml.ModelManager
+import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.player.label
 import com.woicerec.app.ui.theme.toFamily
 import kotlinx.coroutines.launch
@@ -69,7 +74,7 @@ fun SettingsScreen() {
         Choice("Calidad", AudioQuality.entries, s.quality, { it.label }) { v -> set { it.copy(quality = v) } }
 
         Section("Transcripción")
-        Choice("Modelo", AsrModel.entries, s.asrModel, { it.label }) { v -> set { it.copy(asrModel = v) } }
+        WhisperModelCard()
         Choice("Idioma", listOf("es", "en", "auto"), s.language, { it }) { v -> set { it.copy(language = v) } }
         Toggle("Transcribir al terminar de grabar", s.autoTranscribe) { v -> set { it.copy(autoTranscribe = v) } }
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
@@ -84,6 +89,52 @@ fun SettingsScreen() {
         }
         Toggle("Usar audio limpio para transcribir", s.noiseForAsr, "Puede empeorar la transcripción") { v ->
             set { it.copy(noiseForAsr = v) }
+        }
+    }
+}
+
+/** Estado y descarga del modelo Whisper. */
+@Composable
+private fun WhisperModelCard() {
+    val models = (LocalContext.current.applicationContext as WoiceRecApp).container.models
+    val app = LocalContext.current.applicationContext as WoiceRecApp
+    val state by models.whisperState.collectAsStateWithLifecycle()
+    val mb = ModelManager.WHISPER_SMALL.totalBytes / 1_000_000
+    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text(ModelManager.WHISPER_SMALL.label, style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Corre en el teléfono, sin internet. Descarga única de $mb MB.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            when (val st = state) {
+                ModelState.Missing -> Button(
+                    onClick = { app.appScope.launch { models.downloadWhisper() } },
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { Text("Descargar ($mb MB)") }
+                is ModelState.Downloading -> {
+                    LinearProgressIndicator(
+                        progress = { st.progress },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                    Text(
+                        "Descargando… ${(st.progress * 100).toInt()}% · mantén la app abierta",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                ModelState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Instalado", color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { models.deleteWhisper() }) { Text("Eliminar") }
+                }
+                is ModelState.Failed -> {
+                    Text("Error: ${st.message}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = { app.appScope.launch { models.downloadWhisper() } },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) { Text("Reintentar") }
+                }
+            }
         }
     }
 }
@@ -138,11 +189,6 @@ private val AudioQuality.label get() = when (this) {
     AudioQuality.LOW -> "Baja (voz)"
     AudioQuality.STANDARD -> "Estándar"
     AudioQuality.HIGH -> "Alta"
-}
-private val AsrModel.label get() = when (this) {
-    AsrModel.WHISPER_SMALL -> "Whisper small"
-    AsrModel.WHISPER_TURBO -> "Whisper turbo"
-    AsrModel.PARAKEET_V3 -> "Parakeet v3"
 }
 private val NoiseLevel.label get() = when (this) {
     NoiseLevel.OFF -> "Apagada"
