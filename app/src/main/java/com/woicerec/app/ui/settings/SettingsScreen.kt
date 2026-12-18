@@ -81,14 +81,6 @@ fun SettingsScreen() {
         Toggle("Transcribir al terminar de grabar", s.autoTranscribe) { v -> set { it.copy(autoTranscribe = v) } }
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
 
-        Section("Hablantes")
-        Toggle("Identificar hablantes", s.speakers, "Marca cada frase con Hablante 1, Hablante 2…") { v ->
-            set { it.copy(speakers = v) }
-        }
-        if (s.speakers) {
-            ModelCard(ModelManager.SPEAKER, "Reconoce voces distintas. No guarda ni compara con voces conocidas.")
-        }
-
         Section("Supresión de ruido")
         Choice("Modelo", NoiseModel.entries, s.noiseModel, { it.label }) { v -> set { it.copy(noiseModel = v) } }
         Choice("Intensidad al reproducir", NoiseLevel.entries, s.noiseLevel, { it.label }) { v ->

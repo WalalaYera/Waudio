@@ -38,7 +38,10 @@ sealed interface ModelState {
  */
 class ModelManager(context: Context) {
 
-    private val root = File(context.filesDir, "models")
+    private val root = File(context.filesDir, "models").also { r ->
+        // La identificación de hablantes se quitó en 0.6.0: liberar sus 30 MB.
+        OBSOLETE.forEach { File(r, it).deleteRecursively() }
+    }
 
     private val states = ALL.associate { it.id to MutableStateFlow(stateOf(it)) }
 
@@ -130,22 +133,9 @@ class ModelManager(context: Context) {
             ),
         )
 
-        const val SPEAKER_FILE = "campplus_sv_en_voxceleb_16k.onnx"
+        /** Modelos que ya no se usan; sus archivos se borran al iniciar. */
+        private val OBSOLETE = listOf("speaker-campplus")
 
-        /** CAM++ de 3D-Speaker (VoxCeleb, Apache-2.0) para distinguir hablantes. 30 MB. */
-        val SPEAKER = DownloadableModel(
-            id = "speaker-campplus",
-            label = "Identificación de hablantes",
-            files = listOf(
-                ModelFile(
-                    SPEAKER_FILE,
-                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/" +
-                        "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
-                    29_596_979,
-                ),
-            ),
-        )
-
-        val ALL = listOf(WHISPER_SMALL, SPEAKER)
+        val ALL = listOf(WHISPER_SMALL)
     }
 }

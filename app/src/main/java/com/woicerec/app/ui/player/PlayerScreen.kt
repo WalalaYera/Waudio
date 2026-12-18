@@ -5,11 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +50,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,14 +84,6 @@ fun PlayerScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    var choosingSpeakers by rememberSaveable { mutableStateOf(false) }
-    if (choosingSpeakers) {
-        SpeakerCountDialog(
-            current = rec?.recording?.speakerCount,
-            onPick = { vm.setSpeakerCount(it); choosingSpeakers = false },
-            onDismiss = { choosingSpeakers = false },
-        )
-    }
     val title = rec?.recording?.title.orEmpty()
     if (renaming) {
         RenameDialog(title, onConfirm = { vm.rename(it); renaming = false }, onDismiss = { renaming = false })
@@ -112,7 +99,7 @@ fun PlayerScreen(
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
             },
             actions = {
-                // Rehacer la transcripción, por ejemplo tras activar hablantes o cambiar de idioma.
+                // Rehacer la transcripción, por ejemplo tras cambiar de idioma.
                 if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
                     IconButton(onClick = vm::analyze) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
                 }
@@ -171,11 +158,6 @@ fun PlayerScreen(
                     fontFamily = settings.font.toFamily(),
                     fontScale = settings.fontScale,
                     onSeek = vm::seekTo,
-                    onSpeakers = if (tab == 0 && shown.any { it.speaker != null }) {
-                        { choosingSpeakers = true }
-                    } else {
-                        null
-                    },
                 )
             }
         }
@@ -201,9 +183,8 @@ private fun Placeholder(text: String) {
 
 /** Lista de frases. La frase actual se resalta y tocar una salta a ese momento. */
 /**
- * Transcripción como chat: una burbuja por frase. Los hablantes impares van a la
- * izquierda y los pares a la derecha, cada uno con su color; el nombre aparece
- * cuando cambia el hablante. Los sonidos van al centro, como avisos del chat.
+ * Transcripción como chat: una burbuja por frase, todas a la izquierda (no hay
+ * "mensajes propios"). Los sonidos van al centro, como avisos del chat.
  */
 @Composable
 private fun Transcript(
@@ -212,44 +193,23 @@ private fun Transcript(
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
-    onSpeakers: (() -> Unit)?,
 ) {
     val listState = rememberLazyListState()
     val currentIndex = segments.indexOfFirst { positionMs in it.startMs until it.endMs }
-    val header = if (onSpeakers != null) 1 else 0
     LaunchedEffect(currentIndex) {
-        if (currentIndex >= 0) listState.animateScrollToItem(currentIndex + header)
+        if (currentIndex >= 0) listState.animateScrollToItem(currentIndex)
     }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        if (onSpeakers != null) {
-            item(key = "speakers") {
-                val n = segments.mapNotNull { it.speaker }.distinct().size
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (n == 1) "1 hablante" else "$n hablantes",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onSpeakers) { Text("Corregir") }
-                }
-            }
-        }
         itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
             val active = i == currentIndex
             if (seg.kind == SegmentKind.SOUND) {
                 SoundNotice(seg, active, onSeek)
             } else {
-                val prev = segments.getOrNull(i - 1)
-                val first = prev == null || prev.kind == SegmentKind.SOUND || prev.speaker != seg.speaker
-                Bubble(seg, active, first, fontFamily, fontScale, onSeek)
+                Bubble(seg, active, fontFamily, fontScale, onSeek)
             }
         }
     }
@@ -259,39 +219,24 @@ private fun Transcript(
 private fun Bubble(
     seg: Segment,
     active: Boolean,
-    firstOfGroup: Boolean,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
 ) {
-    val index = seg.speaker?.filter { it.isDigit() }?.toIntOrNull()
-    val right = index != null && index % 2 == 0
-    val accent = seg.speaker?.let(::speakerColor) ?: MaterialTheme.colorScheme.primary
-    val surface = MaterialTheme.colorScheme.surface
-    val fill = accent.copy(alpha = if (active) 0.30f else 0.12f).compositeOver(surface)
-    // La "cola" de la burbuja: esquina recta del lado del hablante en la primera del grupo.
-    val tail = if (firstOfGroup) 4.dp else 16.dp
-    val shape = if (right) {
-        RoundedCornerShape(topStart = 16.dp, topEnd = tail, bottomEnd = 16.dp, bottomStart = 16.dp)
-    } else {
-        RoundedCornerShape(topStart = tail, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
-    }
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(top = if (firstOfGroup) 10.dp else 3.dp),
-        contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
+    val accent = MaterialTheme.colorScheme.primary
+    val fill = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    // Esquina superior izquierda recta: la "cola" de la burbuja, como en un chat.
+    val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Column(
             Modifier
-                .widthIn(max = maxWidth * 0.84f)
+                .widthIn(max = maxWidth * 0.88f)
                 .clip(shape)
                 .background(fill)
                 .then(if (active) Modifier.border(1.5.dp, accent, shape) else Modifier)
                 .clickable { onSeek(seg.startMs) }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            if (firstOfGroup && seg.speaker != null) {
-                Text(seg.speaker, style = MaterialTheme.typography.labelMedium, color = accent)
-            }
             Text(
                 seg.text,
                 fontFamily = fontFamily,
@@ -323,35 +268,6 @@ private fun SoundNotice(seg: Segment, active: Boolean, onSeek: (Long) -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )
     }
-}
-
-/** Elegir cuántas personas hablan; "Automático" vuelve a detectarlo solo. */
-@Composable
-private fun SpeakerCountDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("¿Cuántas personas hablan?") },
-        text = {
-            Column {
-                Text(
-                    "Se reagrupan las frases sin volver a transcribir.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                (listOf<Int?>(null) + (1..6)).forEach { n ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onPick(n) }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = n == current, onClick = { onPick(n) })
-                        Text(if (n == null) "Automático" else n.toString())
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
-    )
 }
 
 @Composable
@@ -418,17 +334,6 @@ private fun Controls(
             IconButton(onClick = { onSkip(10_000) }) { Icon(painterResource(R.drawable.ic_forward10), "Avanzar 10 s") }
         }
     }
-}
-
-private val SpeakerPalette = listOf(
-    Color(0xFF3949AB), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFFF4511E),
-    Color(0xFF8E24AA), Color(0xFF6D4C41), Color(0xFF039BE5), Color(0xFF7CB342),
-)
-
-/** Color estable por hablante: "Hablante 1" siempre del mismo color. */
-private fun speakerColor(name: String): Color {
-    val n = name.filter { it.isDigit() }.toIntOrNull() ?: name.hashCode()
-    return SpeakerPalette[Math.floorMod(n - 1, SpeakerPalette.size)]
 }
 
 val NoiseModel.label: String

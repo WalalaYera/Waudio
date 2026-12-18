@@ -54,7 +54,7 @@ private val pages = listOf(
         "Bienvenido a WoiceRec",
         listOf(
             "Graba audio y lo convierte en texto, frase por frase.",
-            "Distingue quién habla y te deja saltar a cualquier momento tocando una frase.",
+            "La divide en frases y te deja saltar a cualquier momento tocando una.",
             "Todo se procesa en tu teléfono: el audio no se envía a internet.",
         ),
     ),
@@ -82,7 +82,7 @@ private val pages = listOf(
         listOf(
             "Toca una grabación para abrirla.",
             "Toca cualquier frase para saltar a ese momento.",
-            "\"Solo voz\" se salta los silencios y ruidos. Cada hablante tiene su color.",
+            "\"Solo voz\" se salta los silencios y ruidos.",
         ),
     ),
     Page(
@@ -206,7 +206,6 @@ private fun ModelPage() {
         )
         Spacer(Modifier.height(16.dp))
         ModelCard(ModelManager.WHISPER_SMALL, "Necesario para transcribir.")
-        ModelCard(ModelManager.SPEAKER, "Opcional: distingue quién habla.")
         Spacer(Modifier.height(8.dp))
         Text(
             when (whisper) {

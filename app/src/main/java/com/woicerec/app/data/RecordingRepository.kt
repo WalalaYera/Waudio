@@ -20,10 +20,6 @@ class RecordingRepository(private val dao: RecordingDao) {
         dao.update(r.copy(title = title))
     }
 
-    suspend fun segments(id: Long): List<Segment> = dao.segments(id)
-
-    suspend fun updateSegments(segments: List<Segment>) = dao.updateSegments(segments)
-
     suspend fun toggleFavorite(id: Long) {
         val r = dao.get(id) ?: return
         dao.update(r.copy(favorite = !r.favorite))

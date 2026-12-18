@@ -25,7 +25,7 @@ data class Recording(
     val progress: Int = 0,
     /** Resumen corto que se muestra al desplegar la fila de la biblioteca. */
     val summary: String? = null,
-    /** Cuántas personas hablan, si el usuario lo indicó. null = detectar solo. */
+    /** Sin uso desde 0.6.0 (se quitó la identificación de hablantes); se deja para no migrar. */
     val speakerCount: Int? = null,
 )
 
@@ -56,24 +56,13 @@ data class Segment(
     val kind: SegmentKind,
     /** Texto transcrito (SPEECH) o descripción del sonido (SOUND). */
     val text: String,
-    /** Hablante estimado, si la diarización está activa. */
+    /** Sin uso desde 0.6.0 (se quitó la identificación de hablantes); se deja para no migrar. */
     val speaker: String? = null,
     /** Confianza del modelo, de 0 a 1. */
     val confidence: Float? = null,
-    /** Vector de voz de la frase (float32 little-endian), para reagrupar hablantes. */
+    /** Sin uso desde 0.6.0 (se quitó la identificación de hablantes); se deja para no migrar. */
     val embedding: ByteArray? = null,
 )
-
-fun FloatArray.toBytes(): ByteArray {
-    val buf = java.nio.ByteBuffer.allocate(size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-    forEach { buf.putFloat(it) }
-    return buf.array()
-}
-
-fun ByteArray.toFloats(): FloatArray {
-    val buf = java.nio.ByteBuffer.wrap(this).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-    return FloatArray(size / 4) { buf.getFloat() }
-}
 
 data class RecordingWithSegments(
     @Embedded val recording: Recording,

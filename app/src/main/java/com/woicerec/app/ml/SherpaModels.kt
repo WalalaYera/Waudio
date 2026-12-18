@@ -7,8 +7,6 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
-import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
-import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.sync.Mutex
@@ -131,39 +129,5 @@ class WhisperTranscriber(private val models: ModelManager) : Transcriber {
         recognizer?.release()
         recognizer = null
         loadedLanguage = null
-    }
-}
-
-/**
- * Embedding de hablante con CAM++ (3D-Speaker, entrenado en VoxCeleb). El modelo
- * viene en el mismo paquete que Whisper. Se carga la primera vez que se usa.
- */
-class CamPlusSpeakerEmbedder(private val models: ModelManager) : SpeakerEmbedder {
-
-    private val lock = Mutex()
-    private var extractor: SpeakerEmbeddingExtractor? = null
-
-    override suspend fun embed(pcm: FloatArray): FloatArray? = lock.withLock {
-        if (pcm.size < SAMPLE_RATE / 2) return@withLock null
-        val ex = extractor ?: SpeakerEmbeddingExtractor(
-            null,
-            SpeakerEmbeddingExtractorConfig(
-                model = models.file(ModelManager.SPEAKER, ModelManager.SPEAKER_FILE).absolutePath,
-                numThreads = threads,
-            ),
-        ).also { extractor = it }
-        val stream = ex.createStream()
-        try {
-            stream.acceptWaveform(pcm, SAMPLE_RATE)
-            stream.inputFinished()
-            if (!ex.isReady(stream)) null else ex.compute(stream)
-        } finally {
-            stream.release()
-        }
-    }
-
-    suspend fun release() = lock.withLock {
-        extractor?.release()
-        extractor = null
     }
 }

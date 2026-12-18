@@ -1,6 +1,6 @@
 # WoiceRec
 
-Grabadora de voz para Android que transcribe en el teléfono, distingue hablantes, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos.
+Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos.
 
 - Estado del arte y matrices de selección: https://claude.ai/artifact/THVN1XBsJNzgEr66WxWtPn
 - Maqueta interactiva (referencia de diseño): https://claude.ai/artifact/JjPD3bedpmXYepFHVJw4q7
@@ -8,14 +8,14 @@ Grabadora de voz para Android que transcribe en el teléfono, distingue hablante
 
 ## Estado de las funciones
 
-Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléfonos reales) · 🟡 **Parcial** (existe la interfaz, falta la funcionalidad) · ⬜ **Pendiente**
+Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléfonos reales) · 🟡 **Parcial** (existe la interfaz, falta la funcionalidad) · ⬜ **Pendiente** · ❌ **Quitada**
 
 ### Primer inicio
 
 | Función | Estado | Notas |
 |---|---|---|
 | Tutorial deslizable (bienvenida, Grabar, Biblioteca, Escuchar, Ajustes) | ✅ | `ui/onboarding/OnboardingScreen.kt`; se muestra una vez |
-| Última página: descargar Whisper y el modelo de hablantes con un botón | ✅ | La descarga sigue al tocar Empezar; si se omite, queda en Ajustes |
+| Última página: descargar Whisper con un botón | ✅ | La descarga sigue al tocar Empezar; si se omite, queda en Ajustes |
 | Aviso si se va a descargar con datos móviles | ✅ | |
 | "Ver el tutorial de nuevo" en Ajustes → Ayuda | ✅ | |
 
@@ -56,8 +56,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
 | Pestañas Transcripción y Sonidos | ✅ | Sonidos queda vacía hasta integrar el clasificador |
 | "Solo voz": saltar los tramos sin voz | ✅ | |
-| Transcripción como chat: burbujas por hablante (izquierda/derecha, con color) | ✅ | Como en la maqueta; los sonidos van como aviso centrado |
-| Corregir el número de hablantes ("1 hablante… 6", o automático) | ✅ | Reagrupa sin volver a transcribir; los vectores de voz se guardan por frase |
+| Transcripción como chat: una burbuja por frase, siempre a la izquierda | ✅ | Decisión del usuario: nunca a la derecha; los sonidos van como aviso centrado |
 | "Transcribir ahora" y ⟳ "Volver a transcribir" | ✅ | |
 | Menú ⋮ con Renombrar y Borrar | ✅ | |
 | "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
@@ -71,7 +70,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Silero VAD: cortar en cada pausa (0,4 s, máx. 12 s) | ✅ | En assets, 630 KB |
 | División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; tiempos estimados dentro de cada tramo (~0,4 s de error) |
 | Idioma: español, inglés o automático | ✅ | |
-| Identificación de hablantes (CAM++ + clustering propio) | ✅ | Modelo opcional de 30 MB; `ml/SpeakerClustering.kt`. Umbral 0,45 y grupos con menos del 12 % de la voz se unen al más parecido (contra el exceso de hablantes); probado en PC con 5 grabaciones |
+| ~~Identificación de hablantes~~ | ❌ | Quitada en 0.6.0: con CAM++ y clustering propio, en audios reales de 2 personas salían 5 o 6 hablantes. Las columnas `speaker`, `embedding` y `speakerCount` quedan en la base sin uso |
 | Medir velocidad y calidad en teléfonos reales | ⬜ | En el PC: 0,45× la duración del audio |
 | Tiempos exactos por palabra | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
 | Modelos alternativos (Whisper turbo, Parakeet) | ⬜ | Si Whisper-small resulta lento o impreciso |
@@ -120,7 +119,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases y clustering de hablantes).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

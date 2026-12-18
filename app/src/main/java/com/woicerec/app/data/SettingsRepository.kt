@@ -30,8 +30,6 @@ data class AppSettings(
     val language: String = "es",
     val autoTranscribe: Boolean = true,
     val soundTags: Boolean = true,
-    /** Distinguir hablantes (necesita el modelo de hablantes descargado). */
-    val speakers: Boolean = true,
     /** Ya vio el tutorial de inicio. */
     val onboardingDone: Boolean = false,
     val noiseModel: NoiseModel = NoiseModel.RNNOISE,
@@ -55,7 +53,6 @@ class SettingsRepository(private val context: Context) {
         val language = stringPreferencesKey("language")
         val autoTranscribe = booleanPreferencesKey("auto_transcribe")
         val soundTags = booleanPreferencesKey("sound_tags")
-        val speakers = booleanPreferencesKey("speakers")
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val noiseModel = stringPreferencesKey("noise_model")
         val noiseLevel = stringPreferencesKey("noise_level")
@@ -76,7 +73,6 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.language] = s.language
             prefs[Keys.autoTranscribe] = s.autoTranscribe
             prefs[Keys.soundTags] = s.soundTags
-            prefs[Keys.speakers] = s.speakers
             prefs[Keys.onboardingDone] = s.onboardingDone
             prefs[Keys.noiseModel] = s.noiseModel.name
             prefs[Keys.noiseLevel] = s.noiseLevel.name
@@ -96,7 +92,6 @@ class SettingsRepository(private val context: Context) {
             language = this[Keys.language] ?: d.language,
             autoTranscribe = this[Keys.autoTranscribe] ?: d.autoTranscribe,
             soundTags = this[Keys.soundTags] ?: d.soundTags,
-            speakers = this[Keys.speakers] ?: d.speakers,
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
             noiseModel = enumOr(this[Keys.noiseModel], d.noiseModel),
             noiseLevel = enumOr(this[Keys.noiseLevel], d.noiseLevel),
