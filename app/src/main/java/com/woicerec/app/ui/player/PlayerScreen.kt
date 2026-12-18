@@ -17,9 +17,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -35,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,6 +60,8 @@ import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
 import com.woicerec.app.ml.ModelState
+import com.woicerec.app.ui.DeleteDialog
+import com.woicerec.app.ui.RenameDialog
 import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.theme.SoundColor
 import com.woicerec.app.ui.theme.toFamily
@@ -70,6 +78,16 @@ fun PlayerScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val modelState by vm.modelState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    val title = rec?.recording?.title.orEmpty()
+    if (renaming) {
+        RenameDialog(title, onConfirm = { vm.rename(it); renaming = false }, onDismiss = { renaming = false })
+    }
+    if (deleting) {
+        DeleteDialog(title, onConfirm = { deleting = false; vm.delete(onBack) }, onDismiss = { deleting = false })
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -81,6 +99,21 @@ fun PlayerScreen(
                 // Rehacer la transcripción, por ejemplo tras activar hablantes o cambiar de idioma.
                 if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
                     IconButton(onClick = vm::analyze) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Más opciones") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Renombrar") },
+                            leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                            onClick = { menu = false; renaming = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Borrar", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = { menu = false; deleting = true },
+                        )
+                    }
                 }
             },
         )

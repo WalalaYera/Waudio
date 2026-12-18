@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Solo para descargar los modelos. El audio nunca sale del teléfono. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para avisar si se va a descargar un modelo grande con datos móviles. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".WoiceRecApp"

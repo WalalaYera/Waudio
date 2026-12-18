@@ -39,6 +39,7 @@ import com.woicerec.app.data.TranscriptFont
 import com.woicerec.app.ml.DownloadableModel
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
+import com.woicerec.app.ui.ModelCard
 import com.woicerec.app.ui.player.label
 import com.woicerec.app.ui.theme.toFamily
 import kotlinx.coroutines.launch
@@ -99,52 +100,9 @@ fun SettingsScreen() {
         Toggle("Usar audio limpio para transcribir", s.noiseForAsr, "Puede empeorar la transcripción") { v ->
             set { it.copy(noiseForAsr = v) }
         }
-    }
-}
 
-/** Estado y descarga de un modelo. */
-@Composable
-private fun ModelCard(model: DownloadableModel, description: String) {
-    val app = LocalContext.current.applicationContext as WoiceRecApp
-    val models = app.container.models
-    val state by models.state(model).collectAsStateWithLifecycle()
-    val mb = model.totalBytes / 1_000_000
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(12.dp)) {
-            Text(model.label, style = MaterialTheme.typography.titleSmall)
-            Text(
-                "$description Descarga única de $mb MB.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            when (val st = state) {
-                ModelState.Missing -> Button(
-                    onClick = { app.appScope.launch { models.download(model) } },
-                    modifier = Modifier.padding(top = 8.dp),
-                ) { Text("Descargar ($mb MB)") }
-                is ModelState.Downloading -> {
-                    LinearProgressIndicator(
-                        progress = { st.progress },
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                    Text(
-                        "Descargando… ${(st.progress * 100).toInt()}% · mantén la app abierta",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                ModelState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Instalado", color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { models.delete(model) }) { Text("Eliminar") }
-                }
-                is ModelState.Failed -> {
-                    Text("Error: ${st.message}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    Button(
-                        onClick = { app.appScope.launch { models.download(model) } },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) { Text("Reintentar") }
-                }
-            }
-        }
+        Section("Ayuda")
+        TextButton(onClick = { set { it.copy(onboardingDone = false) } }) { Text("Ver el tutorial de nuevo") }
     }
 }
 

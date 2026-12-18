@@ -82,6 +82,18 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
     }
 
     /** Transcribe de nuevo (o por primera vez). Corre en el ámbito de la app. */
+    fun rename(title: String) = viewModelScope.launch { c.recordings.rename(id, title) }
+
+    /** Detiene la reproducción, borra audio y transcripción, y avisa al terminar. */
+    fun delete(onDone: () -> Unit) {
+        stopTicker()
+        player.release()
+        viewModelScope.launch {
+            c.recordings.delete(id)
+            onDone()
+        }
+    }
+
     fun analyze() {
         app.appScope.launch { c.pipeline.analyze(id, settings.value) }
     }

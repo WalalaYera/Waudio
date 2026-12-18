@@ -10,6 +10,15 @@ Grabadora de voz para Android que transcribe en el teléfono, distingue hablante
 
 Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléfonos reales) · 🟡 **Parcial** (existe la interfaz, falta la funcionalidad) · ⬜ **Pendiente**
 
+### Primer inicio
+
+| Función | Estado | Notas |
+|---|---|---|
+| Tutorial deslizable (bienvenida, Grabar, Biblioteca, Escuchar, Ajustes) | ✅ | `ui/onboarding/OnboardingScreen.kt`; se muestra una vez |
+| Última página: descargar Whisper y el modelo de hablantes con un botón | ✅ | La descarga sigue al tocar Empezar; si se omite, queda en Ajustes |
+| Aviso si se va a descargar con datos móviles | ✅ | |
+| "Ver el tutorial de nuevo" en Ajustes → Ayuda | ✅ | |
+
 ### Grabador
 
 | Función | Estado | Notas |
@@ -36,7 +45,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Búsqueda dentro de las transcripciones | ⬜ | Tabla FTS de Room |
 | Filtros "con voz" / "con sonidos" | ⬜ | Estaban en la maqueta |
 | Barra de voz y sonidos al desplegar una fila | ⬜ | Estaba en la maqueta |
-| Borrar y renombrar grabaciones desde la interfaz | ⬜ | El repositorio ya sabe borrar (`RecordingRepository.delete`) |
+| Borrar y renombrar grabaciones | ✅ | En la fila desplegada de la biblioteca y en el menú ⋮ del reproductor; borrar pide confirmación |
 
 ### Reproductor
 
@@ -49,6 +58,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | "Solo voz": saltar los tramos sin voz | ✅ | |
 | Hablante por frase, con color | ✅ | |
 | "Transcribir ahora" y ⟳ "Volver a transcribir" | ✅ | |
+| Menú ⋮ con Renombrar y Borrar | ✅ | |
 | "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
 | Pestaña Resumen | ⬜ | Estaba en la maqueta; necesita un modelo de lenguaje |
 

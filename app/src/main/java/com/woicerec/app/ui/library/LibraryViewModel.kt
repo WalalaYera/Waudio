@@ -44,6 +44,8 @@ class LibraryViewModel(private val repo: RecordingRepository) : ViewModel() {
     fun setQuery(q: String) { query.value = q }
     fun setFilter(f: LibraryFilter) { filter.value = f }
     fun toggleFavorite(id: Long) = viewModelScope.launch { repo.toggleFavorite(id) }
+    fun rename(id: Long, title: String) = viewModelScope.launch { repo.rename(id, title) }
+    fun delete(id: Long) = viewModelScope.launch { repo.delete(id) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

@@ -15,6 +15,11 @@ class RecordingRepository(private val dao: RecordingDao) {
 
     suspend fun update(recording: Recording) = dao.update(recording)
 
+    suspend fun rename(id: Long, title: String) {
+        val r = dao.get(id) ?: return
+        dao.update(r.copy(title = title))
+    }
+
     suspend fun toggleFavorite(id: Long) {
         val r = dao.get(id) ?: return
         dao.update(r.copy(favorite = !r.favorite))
