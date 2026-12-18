@@ -6,6 +6,8 @@ import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.data.toBytes
+import com.woicerec.app.data.toFloats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,9 +60,11 @@ class AnalysisPipeline(
                 setProgress(recordingId, 20 + asrShare * (i + 1) / speech.size.coerceAtLeast(1))
             }
 
+            val embeddings: List<FloatArray?> =
+                if (withSpeakers) phrases.map { speakerEmbedder.embed(pcm.slice(it.span)) } else phrases.map { null }
             val speakers: List<Int?> = if (withSpeakers) {
-                val embeddings = phrases.map { speakerEmbedder.embed(pcm.slice(it.span)) }
-                SpeakerClustering.cluster(embeddings, phrases.map { it.span.endMs - it.span.startMs })
+                val current = repository.get(recordingId)?.speakerCount
+                SpeakerClustering.cluster(embeddings, phrases.map { it.span.endMs - it.span.startMs }, numSpeakers = current)
             } else {
                 phrases.map { null }
             }
@@ -73,8 +77,9 @@ class AnalysisPipeline(
                     endMs = p.span.endMs,
                     kind = SegmentKind.SPEECH,
                     text = p.text,
-                    speaker = speakers[i]?.let { "Hablante ${it + 1}" },
+                    speaker = speakers[i]?.let(::speakerName),
                     confidence = p.confidence,
+                    embedding = embeddings[i]?.toBytes(),
                 )
             }.toMutableList()
 
@@ -101,6 +106,36 @@ class AnalysisPipeline(
             repository.get(recordingId)?.let { repository.update(it.copy(status = AnalysisStatus.FAILED)) }
         }
     }
+
+    /**
+     * Reagrupa los hablantes de una grabación ya transcrita, sin volver a transcribir.
+     * [numSpeakers] null = detectar solo. Si faltan los vectores de voz (grabaciones
+     * de versiones anteriores), los calcula desde el audio.
+     */
+    suspend fun recluster(recordingId: Long, numSpeakers: Int?) = withContext(Dispatchers.Default) {
+        val rec = repository.get(recordingId) ?: return@withContext
+        repository.update(rec.copy(speakerCount = numSpeakers))
+        val all = repository.segments(recordingId)
+        var speech = all.filter { it.kind == SegmentKind.SPEECH }
+        if (speech.isEmpty()) return@withContext
+        if (speech.any { it.embedding == null }) {
+            if (!models.isReady(ModelManager.SPEAKER)) return@withContext
+            val pcm = AudioDecoder.decodeToMono16k(rec.filePath)
+            speech = speech.map { s ->
+                s.embedding?.let { s } ?: s.copy(
+                    embedding = speakerEmbedder.embed(pcm.slice(TimeSpan(s.startMs, s.endMs)))?.toBytes(),
+                )
+            }
+        }
+        val labels = SpeakerClustering.cluster(
+            speech.map { it.embedding?.toFloats() },
+            speech.map { it.endMs - it.startMs },
+            numSpeakers = numSpeakers,
+        )
+        repository.updateSegments(speech.mapIndexed { i, s -> s.copy(speaker = labels[i]?.let(::speakerName)) })
+    }
+
+    private fun speakerName(index: Int) = "Hablante ${index + 1}"
 
     private suspend fun setProgress(id: Long, p: Int) {
         repository.get(id)?.let { repository.update(it.copy(progress = p)) }

@@ -98,6 +98,11 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
         app.appScope.launch { c.pipeline.analyze(id, settings.value) }
     }
 
+    /** Reagrupa hablantes con un número fijo de personas (null = automático). */
+    fun setSpeakerCount(n: Int?) {
+        app.appScope.launch { c.pipeline.recluster(id, n) }
+    }
+
     fun toggleVoiceOnly() = _ui.update { it.copy(voiceOnly = !it.voiceOnly) }
 
     /** Apagada -> Suave -> Fuerte. Se guarda en ajustes para la próxima vez. */

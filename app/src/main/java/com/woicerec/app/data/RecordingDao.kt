@@ -31,6 +31,12 @@ interface RecordingDao {
     @Insert
     suspend fun insertSegments(segments: List<Segment>)
 
+    @Query("SELECT * FROM segments WHERE recordingId = :recordingId ORDER BY startMs")
+    suspend fun segments(recordingId: Long): List<Segment>
+
+    @Update
+    suspend fun updateSegments(segments: List<Segment>)
+
     @Query("DELETE FROM segments WHERE recordingId = :recordingId")
     suspend fun deleteSegments(recordingId: Long)
 

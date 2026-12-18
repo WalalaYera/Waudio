@@ -6,13 +6,21 @@ import kotlin.math.sqrt
  * Agrupa frases por hablante a partir de un embedding de voz por frase.
  *
  * Clustering aglomerativo con enlace promedio sobre similitud coseno: se unen
- * los dos grupos más parecidos hasta que ninguno supera [threshold]. Las frases
- * muy cortas dan embeddings poco fiables, así que no participan del clustering:
- * al final se asignan al grupo más parecido.
+ * los dos grupos más parecidos hasta que ninguno supera [threshold], o hasta que
+ * quedan [numSpeakers] si el usuario dijo cuántas personas hablan.
+ *
+ * En modo automático, después se unen al grupo más parecido los que tienen menos
+ * de [SMALL_FRACTION] del tiempo total de voz: así desaparecen los hablantes
+ * "fantasma" (una persona partida en varios grupos por cambios de tono o ruido).
+ * Probado en PC con 5 grabaciones (umbral 0,45 + 12 %): número correcto en 4.
+ *
+ * Las frases muy cortas dan embeddings poco fiables, así que no participan del
+ * clustering: al final se asignan al grupo más parecido.
  */
 object SpeakerClustering {
 
-    const val DEFAULT_THRESHOLD = 0.4f
+    const val DEFAULT_THRESHOLD = 0.45f
+    const val SMALL_FRACTION = 0.12f
     const val MIN_RELIABLE_MS = 1_000L
 
     /**
@@ -24,6 +32,7 @@ object SpeakerClustering {
         embeddings: List<FloatArray?>,
         durationsMs: List<Long>,
         threshold: Float = DEFAULT_THRESHOLD,
+        numSpeakers: Int? = null,
     ): List<Int?> {
         val unit = embeddings.map { it?.let(::normalize) }
         val reliable = unit.indices.filter { unit[it] != null && durationsMs[it] >= MIN_RELIABLE_MS }
@@ -50,17 +59,21 @@ object SpeakerClustering {
                     }
                 }
             }
-            if (bi < 0 || best < threshold) break
-            // Unir bj en bi y actualizar sus similitudes.
-            for (k in sums[bi].indices) sums[bi][k] += sums[bj][k]
-            sizes[bi] += sizes[bj]
-            members[bi].addAll(members[bj])
-            alive[bj] = false
-            for (k in 0 until n) {
-                if (k == bi || !alive[k]) continue
-                val s = dot(sums[bi], sums[k]) / (sizes[bi] * sizes[k])
-                sim[bi][k] = s
-                sim[k][bi] = s
+            if (bi < 0) break
+            if (numSpeakers == null && best < threshold) break
+            if (numSpeakers != null && alive.count { it } <= numSpeakers) break
+            merge(bi, bj, sums, sizes, members, alive, sim)
+        }
+
+        if (numSpeakers == null) {
+            // Unir grupos con poca voz al más parecido.
+            val voice = { g: Int -> members[g].sumOf { durationsMs[it] } }
+            val total = (0 until n).filter { alive[it] }.sumOf(voice).toFloat()
+            while (alive.count { it } > 1) {
+                val small = (0 until n).filter { alive[it] }.minBy(voice)
+                if (voice(small) >= SMALL_FRACTION * total) break
+                val target = (0 until n).filter { alive[it] && it != small }.maxBy { sim[small][it] }
+                merge(target, small, sums, sizes, members, alive, sim)
             }
         }
 
@@ -79,6 +92,28 @@ object SpeakerClustering {
         // Renumerar por orden de aparición: el primero en hablar es el 0.
         val order = mutableMapOf<Int, Int>()
         return label.map { l -> l?.let { order.getOrPut(it) { order.size } } }
+    }
+
+    /** Une el grupo [b] en [a] y recalcula las similitudes de [a] con el resto. */
+    private fun merge(
+        a: Int,
+        b: Int,
+        sums: MutableList<FloatArray>,
+        sizes: MutableList<Int>,
+        members: MutableList<MutableList<Int>>,
+        alive: BooleanArray,
+        sim: Array<FloatArray>,
+    ) {
+        for (k in sums[a].indices) sums[a][k] += sums[b][k]
+        sizes[a] += sizes[b]
+        members[a].addAll(members[b])
+        alive[b] = false
+        for (k in alive.indices) {
+            if (k == a || !alive[k]) continue
+            val s = dot(sums[a], sums[k]) / (sizes[a] * sizes[k])
+            sim[a][k] = s
+            sim[k][a] = s
+        }
     }
 
     private fun dot(a: FloatArray, b: FloatArray): Float {

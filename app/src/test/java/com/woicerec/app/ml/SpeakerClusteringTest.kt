@@ -31,6 +31,27 @@ class SpeakerClusteringTest {
     }
 
     @Test
+    fun ghostSpeakerWithLittleVoiceIsMerged() {
+        // Dos personas, pero una frase de A suena distinta (ruido, otro tono).
+        val a = randomVec()
+        val b = randomVec()
+        val ghost = FloatArray(a.size) { a[it] * 0.5f + randomVec()[it] }
+        val emb = listOf(near(a), near(b), near(a), near(b), near(a), near(b), ghost)
+        val dur = listOf(5_000L, 5_000L, 5_000L, 5_000L, 5_000L, 5_000L, 1_500L)
+        val labels = SpeakerClustering.cluster(emb, dur)
+        assertEquals(2, labels.toSet().size)
+    }
+
+    @Test
+    fun forcedSpeakerCountIsRespected() {
+        val a = randomVec()
+        val emb = List(6) { near(a, 1.5f) }
+        val labels = SpeakerClustering.cluster(emb, List(6) { 3_000L }, numSpeakers = 2)
+        assertEquals(2, labels.toSet().size)
+        assertEquals(List(6) { 0 }, SpeakerClustering.cluster(emb, List(6) { 3_000L }, numSpeakers = 1))
+    }
+
+    @Test
     fun shortPhrasesJoinNearestSpeaker() {
         val a = randomVec()
         val b = randomVec()

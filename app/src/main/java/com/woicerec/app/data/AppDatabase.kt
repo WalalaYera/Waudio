@@ -1,11 +1,21 @@
 package com.woicerec.app.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [Recording::class, Segment::class], version = 1, exportSchema = true)
+/**
+ * Versión 2: `recordings.speakerCount` (cuántas personas hablan, null = automático)
+ * y `segments.embedding` (vector de voz por frase, para reagrupar sin recalcular).
+ */
+@Database(
+    entities = [Recording::class, Segment::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
 

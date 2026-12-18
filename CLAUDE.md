@@ -56,7 +56,8 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
 | Pestañas Transcripción y Sonidos | ✅ | Sonidos queda vacía hasta integrar el clasificador |
 | "Solo voz": saltar los tramos sin voz | ✅ | |
-| Hablante por frase, con color | ✅ | |
+| Transcripción como chat: burbujas por hablante (izquierda/derecha, con color) | ✅ | Como en la maqueta; los sonidos van como aviso centrado |
+| Corregir el número de hablantes ("1 hablante… 6", o automático) | ✅ | Reagrupa sin volver a transcribir; los vectores de voz se guardan por frase |
 | "Transcribir ahora" y ⟳ "Volver a transcribir" | ✅ | |
 | Menú ⋮ con Renombrar y Borrar | ✅ | |
 | "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
@@ -70,7 +71,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Silero VAD: cortar en cada pausa (0,4 s, máx. 12 s) | ✅ | En assets, 630 KB |
 | División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; tiempos estimados dentro de cada tramo (~0,4 s de error) |
 | Idioma: español, inglés o automático | ✅ | |
-| Identificación de hablantes (CAM++ + clustering propio) | ✅ | Modelo opcional de 30 MB; `ml/SpeakerClustering.kt` |
+| Identificación de hablantes (CAM++ + clustering propio) | ✅ | Modelo opcional de 30 MB; `ml/SpeakerClustering.kt`. Umbral 0,45 y grupos con menos del 12 % de la voz se unen al más parecido (contra el exceso de hablantes); probado en PC con 5 grabaciones |
 | Medir velocidad y calidad en teléfonos reales | ⬜ | En el PC: 0,45× la duración del audio |
 | Tiempos exactos por palabra | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
 | Modelos alternativos (Whisper turbo, Parakeet) | ⬜ | Si Whisper-small resulta lento o impreciso |
