@@ -13,10 +13,13 @@ import kotlinx.coroutines.withContext
  * Flujo de análisis de una grabación:
  *
  * 1. Decodificar a PCM 16 kHz mono.
- * 2. VAD: separar tramos con voz del resto.
- * 3. Tramos con voz -> [Transcriber].
- * 4. Tramos sin voz (de al menos [MIN_SOUND_MS]) -> [SoundTagger].
- * 5. Unir todo en una línea de tiempo ordenada y guardarla.
+ * 2. VAD: cortar en tramos con voz en cada pausa (≈ una frase cada uno).
+ * 3. Cada tramo -> [Transcriber], con [ASR_PAD_MS] de margen para no perder la
+ *    primera palabra. El tramo guardado es el del VAD, sin margen.
+ * 4. Si un tramo trae varias oraciones o es largo, [PhraseSplitter] lo divide.
+ * 5. Si está activado: un embedding de voz por frase y [SpeakerClustering].
+ * 6. Tramos sin voz (de al menos [MIN_SOUND_MS]) -> [SoundTagger].
+ * 7. Unir todo en una línea de tiempo ordenada y guardarla.
  *
  * Si falta el modelo, la grabación queda en NEEDS_MODEL y se puede analizar después.
  * Pendiente: mover a WorkManager para que siga si la app se cierra.
@@ -26,6 +29,7 @@ class AnalysisPipeline(
     private val models: ModelManager,
     private val vad: VoiceActivityDetector,
     private val transcriber: Transcriber,
+    private val speakerEmbedder: SpeakerEmbedder,
     private val soundTagger: SoundTagger,
 ) {
 
@@ -42,20 +46,37 @@ class AnalysisPipeline(
             val speech = vad.detect(pcm)
             setProgress(recordingId, 20)
 
-            val segments = mutableListOf<Segment>()
+            val phrases = mutableListOf<TranscribedPhrase>()
+            val withSpeakers = settings.speakers && models.isReady(ModelManager.SPEAKER)
+            val asrShare = if (withSpeakers) 60 else 75
             speech.forEachIndexed { i, span ->
-                transcriber.transcribe(pcm.slice(span), span.startMs, settings.language).forEach {
-                    segments += Segment(
-                        recordingId = recordingId,
-                        startMs = it.span.startMs,
-                        endMs = it.span.endMs,
-                        kind = SegmentKind.SPEECH,
-                        text = it.text,
-                        confidence = it.confidence,
-                    )
-                }
-                setProgress(recordingId, 20 + 60 * (i + 1) / speech.size.coerceAtLeast(1))
+                val padded = TimeSpan((span.startMs - ASR_PAD_MS).coerceAtLeast(0), (span.endMs + ASR_PAD_MS).coerceAtMost(totalMs))
+                val text = transcriber.transcribe(pcm.slice(padded), padded.startMs, settings.language)
+                    .joinToString(" ") { it.text.trim() }
+                    .trim()
+                if (text.isNotEmpty()) phrases += PhraseSplitter.split(PhraseSplitter.estimateWords(text, span))
+                setProgress(recordingId, 20 + asrShare * (i + 1) / speech.size.coerceAtLeast(1))
             }
+
+            val speakers: List<Int?> = if (withSpeakers) {
+                val embeddings = phrases.map { speakerEmbedder.embed(pcm.slice(it.span)) }
+                SpeakerClustering.cluster(embeddings, phrases.map { it.span.endMs - it.span.startMs })
+            } else {
+                phrases.map { null }
+            }
+            setProgress(recordingId, 95)
+
+            val segments = phrases.mapIndexed { i, p ->
+                Segment(
+                    recordingId = recordingId,
+                    startMs = p.span.startMs,
+                    endMs = p.span.endMs,
+                    kind = SegmentKind.SPEECH,
+                    text = p.text,
+                    speaker = speakers[i]?.let { "Hablante ${it + 1}" },
+                    confidence = p.confidence,
+                )
+            }.toMutableList()
 
             if (settings.soundTags) {
                 for (gap in gaps(speech, totalMs)) {
@@ -111,6 +132,7 @@ class AnalysisPipeline(
 
     companion object {
         const val MIN_SOUND_MS = 2_000L
+        const val ASR_PAD_MS = 250L
         const val MIN_TAG_SCORE = 0.3f
     }
 }

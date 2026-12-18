@@ -3,6 +3,7 @@ package com.woicerec.app.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,12 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -38,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +76,12 @@ fun PlayerScreen(
             title = { Text(rec?.recording?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
+            },
+            actions = {
+                // Rehacer la transcripción, por ejemplo tras activar hablantes o cambiar de idioma.
+                if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
+                    IconButton(onClick = vm::analyze) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
+                }
             },
         )
 
@@ -151,8 +160,17 @@ private fun Transcript(
         if (currentIndex >= 0) listState.animateScrollToItem(currentIndex)
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        items(segments, key = { it.id }) { seg ->
+        itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
             val active = positionMs in seg.startMs until seg.endMs
+            // Nombre del hablante solo cuando cambia respecto de la frase anterior.
+            if (seg.speaker != null && seg.speaker != segments.getOrNull(i - 1)?.speaker) {
+                Text(
+                    seg.speaker,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = speakerColor(seg.speaker),
+                    modifier = Modifier.padding(start = 56.dp, top = 8.dp),
+                )
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -170,6 +188,14 @@ private fun Transcript(
                     color = if (seg.kind == SegmentKind.SOUND) SoundColor else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.width(48.dp).padding(top = 2.dp),
                 )
+                if (seg.speaker != null) {
+                    Box(
+                        Modifier
+                            .padding(end = 8.dp, top = 3.dp)
+                            .size(width = 3.dp, height = (18 * fontScale).dp)
+                            .background(speakerColor(seg.speaker), RoundedCornerShape(2.dp)),
+                    )
+                }
                 Text(
                     seg.text,
                     fontFamily = fontFamily,
@@ -245,6 +271,17 @@ private fun Controls(
             IconButton(onClick = { onSkip(10_000) }) { Icon(painterResource(R.drawable.ic_forward10), "Avanzar 10 s") }
         }
     }
+}
+
+private val SpeakerPalette = listOf(
+    Color(0xFF3949AB), Color(0xFF00897B), Color(0xFFD81B60), Color(0xFFF4511E),
+    Color(0xFF8E24AA), Color(0xFF6D4C41), Color(0xFF039BE5), Color(0xFF7CB342),
+)
+
+/** Color estable por hablante: "Hablante 1" siempre del mismo color. */
+private fun speakerColor(name: String): Color {
+    val n = name.filter { it.isDigit() }.toIntOrNull() ?: name.hashCode()
+    return SpeakerPalette[Math.floorMod(n - 1, SpeakerPalette.size)]
 }
 
 val NoiseModel.label: String

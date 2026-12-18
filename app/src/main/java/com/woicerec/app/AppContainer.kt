@@ -6,6 +6,7 @@ import com.woicerec.app.data.AppDatabase
 import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.data.SettingsRepository
 import com.woicerec.app.ml.AnalysisPipeline
+import com.woicerec.app.ml.CamPlusSpeakerEmbedder
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.SileroVad
 import com.woicerec.app.ml.StubModels
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
         models = models,
         vad = SileroVad(context.assets),
         transcriber = WhisperTranscriber(models),
+        speakerEmbedder = CamPlusSpeakerEmbedder(models),
         soundTagger = StubModels.soundTagger,
     )
     val noiseSuppressor = StubModels.noiseSuppressor

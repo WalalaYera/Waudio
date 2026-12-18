@@ -28,6 +28,12 @@ interface Transcriber {
     suspend fun transcribe(pcm: FloatArray, offsetMs: Long, language: String): List<TranscribedPhrase>
 }
 
+/** Vector que representa la voz de quien habla. Implementación: CAM++ (3D-Speaker, VoxCeleb). */
+interface SpeakerEmbedder {
+    /** Devuelve null si el tramo es demasiado corto para sacar un vector. */
+    suspend fun embed(pcm: FloatArray): FloatArray?
+}
+
 data class SoundTag(val label: String, val score: Float)
 
 /** Clasificador de sonidos sin voz. Implementación prevista: CED-tiny o YAMNet. */

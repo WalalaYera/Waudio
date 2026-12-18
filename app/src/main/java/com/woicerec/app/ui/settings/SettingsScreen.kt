@@ -36,6 +36,7 @@ import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.ThemeMode
 import com.woicerec.app.data.TranscriptFont
+import com.woicerec.app.ml.DownloadableModel
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.player.label
@@ -74,10 +75,18 @@ fun SettingsScreen() {
         Choice("Calidad", AudioQuality.entries, s.quality, { it.label }) { v -> set { it.copy(quality = v) } }
 
         Section("Transcripción")
-        WhisperModelCard()
+        ModelCard(ModelManager.WHISPER_SMALL, "Corre en el teléfono, sin internet.")
         Choice("Idioma", listOf("es", "en", "auto"), s.language, { it }) { v -> set { it.copy(language = v) } }
         Toggle("Transcribir al terminar de grabar", s.autoTranscribe) { v -> set { it.copy(autoTranscribe = v) } }
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
+
+        Section("Hablantes")
+        Toggle("Identificar hablantes", s.speakers, "Marca cada frase con Hablante 1, Hablante 2…") { v ->
+            set { it.copy(speakers = v) }
+        }
+        if (s.speakers) {
+            ModelCard(ModelManager.SPEAKER, "Reconoce voces distintas. No guarda ni compara con voces conocidas.")
+        }
 
         Section("Supresión de ruido")
         Choice("Modelo", NoiseModel.entries, s.noiseModel, { it.label }) { v -> set { it.copy(noiseModel = v) } }
@@ -93,24 +102,24 @@ fun SettingsScreen() {
     }
 }
 
-/** Estado y descarga del modelo Whisper. */
+/** Estado y descarga de un modelo. */
 @Composable
-private fun WhisperModelCard() {
-    val models = (LocalContext.current.applicationContext as WoiceRecApp).container.models
+private fun ModelCard(model: DownloadableModel, description: String) {
     val app = LocalContext.current.applicationContext as WoiceRecApp
-    val state by models.whisperState.collectAsStateWithLifecycle()
-    val mb = ModelManager.WHISPER_SMALL.totalBytes / 1_000_000
+    val models = app.container.models
+    val state by models.state(model).collectAsStateWithLifecycle()
+    val mb = model.totalBytes / 1_000_000
     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text(ModelManager.WHISPER_SMALL.label, style = MaterialTheme.typography.titleSmall)
+            Text(model.label, style = MaterialTheme.typography.titleSmall)
             Text(
-                "Corre en el teléfono, sin internet. Descarga única de $mb MB.",
+                "$description Descarga única de $mb MB.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (val st = state) {
                 ModelState.Missing -> Button(
-                    onClick = { app.appScope.launch { models.downloadWhisper() } },
+                    onClick = { app.appScope.launch { models.download(model) } },
                     modifier = Modifier.padding(top = 8.dp),
                 ) { Text("Descargar ($mb MB)") }
                 is ModelState.Downloading -> {
@@ -125,12 +134,12 @@ private fun WhisperModelCard() {
                 }
                 ModelState.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Instalado", color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { models.deleteWhisper() }) { Text("Eliminar") }
+                    TextButton(onClick = { models.delete(model) }) { Text("Eliminar") }
                 }
                 is ModelState.Failed -> {
                     Text("Error: ${st.message}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     Button(
-                        onClick = { app.appScope.launch { models.downloadWhisper() } },
+                        onClick = { app.appScope.launch { models.download(model) } },
                         modifier = Modifier.padding(top = 8.dp),
                     ) { Text("Reintentar") }
                 }

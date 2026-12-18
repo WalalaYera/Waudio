@@ -10,6 +10,7 @@ import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.RecordingWithSegments
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ui.app
 import com.woicerec.app.WoiceRecApp
 import kotlinx.coroutines.Job
@@ -36,7 +37,7 @@ data class PlaybackUi(
 
 class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : ViewModel() {
     private val c = app.container
-    val modelState = c.models.whisperState
+    val modelState = c.models.state(ModelManager.WHISPER_SMALL)
     private val player = AudioPlayer()
     private var ticker: Job? = null
 

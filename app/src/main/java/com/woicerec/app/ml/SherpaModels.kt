@@ -7,6 +7,8 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import kotlinx.coroutines.sync.Mutex
@@ -16,7 +18,11 @@ private val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
 /**
  * Silero VAD sobre sherpa-onnx. El modelo (630 KB) va en assets.
- * Cada tramo se amplía [PAD_MS] por lado: sin eso Whisper corta la primera palabra.
+ *
+ * Corta en cada pausa de al menos [MIN_SILENCE_S]: así cada tramo es más o menos
+ * una frase y casi siempre de un solo hablante. Los tramos largos sin pausa se
+ * cortan a los [MAX_SPEECH_S]. Probado en PC: con tramos largos (15 s o más) y
+ * dos voces, Whisper omite frases enteras; con tramos cortos no.
  */
 class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 
@@ -25,11 +31,10 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "silero_vad.onnx",
                 threshold = 0.5f,
-                minSilenceDuration = 0.5f,
+                minSilenceDuration = MIN_SILENCE_S,
                 minSpeechDuration = 0.25f,
                 windowSize = WINDOW,
-                // Whisper procesa como máximo 30 s por vez.
-                maxSpeechDuration = 20f,
+                maxSpeechDuration = MAX_SPEECH_S,
             ),
             sampleRate = SAMPLE_RATE,
             numThreads = 1,
@@ -56,28 +61,13 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
         } finally {
             vad.release()
         }
-        val totalMs = pcm.size * 1000L / SAMPLE_RATE
-        return pad(spans, totalMs)
-    }
-
-    /** Amplía cada tramo y une los que quedan superpuestos. */
-    private fun pad(spans: List<TimeSpan>, totalMs: Long): List<TimeSpan> {
-        val out = mutableListOf<TimeSpan>()
-        for (s in spans) {
-            val p = TimeSpan((s.startMs - PAD_MS).coerceAtLeast(0), (s.endMs + PAD_MS).coerceAtMost(totalMs))
-            val last = out.lastOrNull()
-            if (last != null && p.startMs <= last.endMs) {
-                out[out.lastIndex] = TimeSpan(last.startMs, maxOf(last.endMs, p.endMs))
-            } else {
-                out += p
-            }
-        }
-        return out
+        return spans
     }
 
     companion object {
         const val WINDOW = 512
-        const val PAD_MS = 250L
+        const val MIN_SILENCE_S = 0.4f
+        const val MAX_SPEECH_S = 12f
     }
 }
 
@@ -141,5 +131,39 @@ class WhisperTranscriber(private val models: ModelManager) : Transcriber {
         recognizer?.release()
         recognizer = null
         loadedLanguage = null
+    }
+}
+
+/**
+ * Embedding de hablante con CAM++ (3D-Speaker, entrenado en VoxCeleb). El modelo
+ * viene en el mismo paquete que Whisper. Se carga la primera vez que se usa.
+ */
+class CamPlusSpeakerEmbedder(private val models: ModelManager) : SpeakerEmbedder {
+
+    private val lock = Mutex()
+    private var extractor: SpeakerEmbeddingExtractor? = null
+
+    override suspend fun embed(pcm: FloatArray): FloatArray? = lock.withLock {
+        if (pcm.size < SAMPLE_RATE / 2) return@withLock null
+        val ex = extractor ?: SpeakerEmbeddingExtractor(
+            null,
+            SpeakerEmbeddingExtractorConfig(
+                model = models.file(ModelManager.SPEAKER, ModelManager.SPEAKER_FILE).absolutePath,
+                numThreads = threads,
+            ),
+        ).also { extractor = it }
+        val stream = ex.createStream()
+        try {
+            stream.acceptWaveform(pcm, SAMPLE_RATE)
+            stream.inputFinished()
+            if (!ex.isReady(stream)) null else ex.compute(stream)
+        } finally {
+            stream.release()
+        }
+    }
+
+    suspend fun release() = lock.withLock {
+        extractor?.release()
+        extractor = null
     }
 }

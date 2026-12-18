@@ -7,7 +7,7 @@ Grabadora de voz para Android que transcribe en el teléfono, describe los sonid
 
 ## Estado
 
-Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx) y Silero VAD. El modelo de Whisper (358 MB) se descarga desde Ajustes la primera vez. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
+Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. Cada frase se asigna a un hablante con embeddings CAM++ y clustering propio. Los modelos (Whisper 375 MB, hablantes 30 MB) se descargan desde Ajustes la primera vez. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
 
 ## Stack
 
@@ -26,7 +26,9 @@ app/src/main/java/com/woicerec/app/
 ├── data/                    Room (Recording, Segment), SettingsRepository
 ├── ml/
 │   ├── Models.kt            Contratos: VoiceActivityDetector, Transcriber, SoundTagger, NoiseSuppressor
-│   ├── SherpaModels.kt      SileroVad y WhisperTranscriber (sherpa-onnx)
+│   ├── SherpaModels.kt      SileroVad, WhisperTranscriber y CamPlusSpeakerEmbedder (sherpa-onnx)
+│   ├── PhraseSplitter.kt    División en frases y estimación de tiempos por palabra
+│   ├── SpeakerClustering.kt Agrupa frases por hablante (enlace promedio, coseno)
 │   ├── ModelManager.kt      Descarga y verificación de modelos grandes
 │   ├── StubModels.kt        Implementaciones de prueba (etiquetas de sonido)
 │   ├── AudioDecoder.kt      Archivo a PCM float mono 16 kHz

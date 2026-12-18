@@ -40,8 +40,9 @@ class ModelManager(context: Context) {
 
     private val root = File(context.filesDir, "models")
 
-    private val _whisperState = MutableStateFlow(stateOf(WHISPER_SMALL))
-    val whisperState: StateFlow<ModelState> = _whisperState.asStateFlow()
+    private val states = ALL.associate { it.id to MutableStateFlow(stateOf(it)) }
+
+    fun state(model: DownloadableModel): StateFlow<ModelState> = states.getValue(model.id).asStateFlow()
 
     fun dir(model: DownloadableModel) = File(root, model.id)
 
@@ -53,15 +54,14 @@ class ModelManager(context: Context) {
     private fun stateOf(model: DownloadableModel): ModelState =
         if (isReady(model)) ModelState.Ready else ModelState.Missing
 
-    suspend fun downloadWhisper() = download(WHISPER_SMALL, _whisperState)
-
-    fun deleteWhisper() {
-        dir(WHISPER_SMALL).deleteRecursively()
-        _whisperState.value = ModelState.Missing
+    fun delete(model: DownloadableModel) {
+        dir(model).deleteRecursively()
+        states.getValue(model.id).value = ModelState.Missing
     }
 
-    private suspend fun download(model: DownloadableModel, state: MutableStateFlow<ModelState>) =
+    suspend fun download(model: DownloadableModel) =
         withContext(Dispatchers.IO) {
+            val state = states.getValue(model.id)
             if (state.value is ModelState.Downloading) return@withContext
             dir(model).mkdirs()
             var done = model.files.sumOf { minOf(partialLength(model, it), it.bytes) }
@@ -129,5 +129,23 @@ class ModelManager(context: Context) {
                 ModelFile("small-tokens.txt", "$HF/small-tokens.txt", 816_730),
             ),
         )
+
+        const val SPEAKER_FILE = "campplus_sv_en_voxceleb_16k.onnx"
+
+        /** CAM++ de 3D-Speaker (VoxCeleb, Apache-2.0) para distinguir hablantes. 30 MB. */
+        val SPEAKER = DownloadableModel(
+            id = "speaker-campplus",
+            label = "Identificación de hablantes",
+            files = listOf(
+                ModelFile(
+                    SPEAKER_FILE,
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/" +
+                        "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+                    29_596_979,
+                ),
+            ),
+        )
+
+        val ALL = listOf(WHISPER_SMALL, SPEAKER)
     }
 }
