@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.WoiceRec" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
