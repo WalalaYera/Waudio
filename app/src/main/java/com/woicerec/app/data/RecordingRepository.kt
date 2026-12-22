@@ -15,6 +15,12 @@ class RecordingRepository(private val dao: RecordingDao) {
 
     suspend fun update(recording: Recording) = dao.update(recording)
 
+    /**
+     * Análisis que quedaron a medias porque el sistema cerró la app (por ejemplo,
+     * por falta de memoria): vuelven a "sin transcribir" para poder reintentarlos.
+     */
+    suspend fun resetInterrupted() = dao.resetInterrupted()
+
     suspend fun rename(id: Long, title: String) {
         val r = dao.get(id) ?: return
         dao.update(r.copy(title = title))

@@ -7,7 +7,7 @@ Grabadora de voz para Android que transcribe en el teléfono, describe los sonid
 
 ## Estado
 
-Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
+Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se puede elegir Parakeet v3 (672 MB), más preciso en español. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
 
 ## Stack
 

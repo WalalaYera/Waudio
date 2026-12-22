@@ -1,5 +1,7 @@
 package com.woicerec.app.ml
 
+import com.woicerec.app.data.AsrModel
+
 /**
  * Contratos de los modelos. Cada uno tendrá una implementación real
  * (sherpa-onnx / whisper.cpp / TFLite) y otra de prueba en [StubModels].
@@ -23,9 +25,13 @@ data class TranscribedPhrase(
     val confidence: Float? = null,
 )
 
-/** Reconocimiento de voz. Implementación prevista: Whisper-small q5 (whisper.cpp). */
+/** Texto de un tramo. [words] trae tiempos por palabra, o queda vacía si el modelo no los da. */
+data class Transcript(val text: String, val words: List<TimedWord> = emptyList())
+
+/** Reconocimiento de voz. Implementación: [SherpaTranscriber]. */
 interface Transcriber {
-    suspend fun transcribe(pcm: FloatArray, offsetMs: Long, language: String): List<TranscribedPhrase>
+    /** [language] es "es", "en" o "auto"; Parakeet lo ignora porque detecta el idioma solo. */
+    suspend fun transcribe(pcm: FloatArray, offsetMs: Long, language: String, model: AsrModel): Transcript
 }
 
 data class SoundTag(val label: String, val score: Float)

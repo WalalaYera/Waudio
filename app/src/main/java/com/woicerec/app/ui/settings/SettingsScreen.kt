@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.data.AppSettings
+import com.woicerec.app.data.AsrModel
 import com.woicerec.app.data.AudioQuality
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
@@ -76,8 +77,24 @@ fun SettingsScreen() {
         Choice("Calidad", AudioQuality.entries, s.quality, { it.label }) { v -> set { it.copy(quality = v) } }
 
         Section("Transcripción")
-        ModelCard(ModelManager.WHISPER_SMALL, "Corre en el teléfono, sin internet.")
-        Choice("Idioma", listOf("es", "en", "auto"), s.language, { it }) { v -> set { it.copy(language = v) } }
+        Choice("Modelo de transcripción", AsrModel.entries, s.asrModel, { it.label }) { v ->
+            set { it.copy(asrModel = v) }
+        }
+        ModelCard(ModelManager.WHISPER_SMALL, "Más liviano. Corre en el teléfono, sin internet.")
+        ModelCard(
+            ModelManager.PARAKEET_V3,
+            "Más preciso en español y más rápido en las pruebas en PC. Usa cerca de 1,6 GB de memoria: " +
+                "puede fallar en teléfonos modestos.",
+        )
+        if (s.asrModel == AsrModel.PARAKEET_V3) {
+            Text(
+                "Idioma: Parakeet lo detecta solo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Choice("Idioma", listOf("es", "en", "auto"), s.language, { it }) { v -> set { it.copy(language = v) } }
+        }
         Toggle("Transcribir al terminar de grabar", s.autoTranscribe) { v -> set { it.copy(autoTranscribe = v) } }
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
 
@@ -144,6 +161,11 @@ private val ThemeMode.label get() = when (this) {
     ThemeMode.LIGHT -> "Claro"
     ThemeMode.DARK -> "Oscuro"
 }
+private val AsrModel.label get() = when (this) {
+    AsrModel.WHISPER_SMALL -> "Whisper small"
+    AsrModel.PARAKEET_V3 -> "Parakeet v3"
+}
+
 private val AudioQuality.label get() = when (this) {
     AudioQuality.LOW -> "Baja (voz)"
     AudioQuality.STANDARD -> "Estándar"

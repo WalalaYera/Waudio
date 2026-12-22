@@ -33,7 +33,7 @@ class AnalysisPipeline(
 
     suspend fun analyze(recordingId: Long, settings: AppSettings) = withContext(Dispatchers.Default) {
         val rec = repository.get(recordingId) ?: return@withContext
-        if (!models.isReady(ModelManager.WHISPER_SMALL)) {
+        if (!models.isReady(ModelManager.forAsr(settings.asrModel))) {
             repository.update(rec.copy(status = AnalysisStatus.NEEDS_MODEL, progress = 0))
             return@withContext
         }
@@ -48,10 +48,10 @@ class AnalysisPipeline(
             val asrShare = 75
             speech.forEachIndexed { i, span ->
                 val padded = TimeSpan((span.startMs - ASR_PAD_MS).coerceAtLeast(0), (span.endMs + ASR_PAD_MS).coerceAtMost(totalMs))
-                val text = transcriber.transcribe(pcm.slice(padded), padded.startMs, settings.language)
-                    .joinToString(" ") { it.text.trim() }
-                    .trim()
-                if (text.isNotEmpty()) phrases += PhraseSplitter.split(PhraseSplitter.estimateWords(text, span))
+                val result = transcriber.transcribe(pcm.slice(padded), padded.startMs, settings.language, settings.asrModel)
+                // Tiempos reales por palabra si el modelo los da; si no, estimados.
+                val words = result.words.ifEmpty { PhraseSplitter.estimateWords(result.text, span) }
+                phrases += PhraseSplitter.split(words)
                 setProgress(recordingId, 20 + asrShare * (i + 1) / speech.size.coerceAtLeast(1))
             }
 

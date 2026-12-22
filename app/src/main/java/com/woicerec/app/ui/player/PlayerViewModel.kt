@@ -11,8 +11,10 @@ import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.RecordingWithSegments
 import com.woicerec.app.data.SegmentKind
 import com.woicerec.app.ml.ModelManager
+import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.app
 import com.woicerec.app.WoiceRecApp
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -37,7 +40,6 @@ data class PlaybackUi(
 
 class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : ViewModel() {
     private val c = app.container
-    val modelState = c.models.state(ModelManager.WHISPER_SMALL)
     private val player = AudioPlayer()
     private var ticker: Job? = null
 
@@ -45,6 +47,13 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
         c.recordings.observe(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val settings: StateFlow<AppSettings> =
         c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    /** Estado del modelo de transcripción elegido en Ajustes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val modelState: StateFlow<ModelState> =
+        c.settings.settings
+            .flatMapLatest { c.models.state(ModelManager.forAsr(it.asrModel)) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ModelState.Missing)
 
     private val _ui = MutableStateFlow(PlaybackUi())
     val ui: StateFlow<PlaybackUi> = _ui.asStateFlow()

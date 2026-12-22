@@ -18,8 +18,12 @@ enum class NoiseLevel { OFF, LIGHT, STRONG }
 /** Modelo de supresión de ruido. Ver la matriz de selección del estado del arte. */
 enum class NoiseModel { RNNOISE, DEEPFILTERNET, ANDROID_BUILTIN }
 
-/** Modelo de transcripción. Whisper-small cuantizado ganó la matriz de selección. */
-enum class AsrModel { WHISPER_SMALL, WHISPER_TURBO, PARAKEET_V3 }
+/**
+ * Modelo de transcripción. Medido en PC con 100 frases en español: Parakeet v3
+ * comete cerca de la mitad de los errores de Whisper-small y es más rápido, pero
+ * pesa más. Whisper-small sigue por defecto hasta medir Parakeet en teléfonos.
+ */
+enum class AsrModel { WHISPER_SMALL, PARAKEET_V3 }
 
 data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,

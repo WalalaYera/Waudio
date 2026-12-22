@@ -25,6 +25,9 @@ interface RecordingDao {
     @Update
     suspend fun update(recording: Recording)
 
+    @Query("UPDATE recordings SET status = 'PENDING', progress = 0 WHERE status = 'PROCESSING'")
+    suspend fun resetInterrupted()
+
     @Query("DELETE FROM recordings WHERE id = :id")
     suspend fun delete(id: Long)
 

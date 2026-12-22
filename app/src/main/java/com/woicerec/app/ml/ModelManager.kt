@@ -1,6 +1,7 @@
 package com.woicerec.app.ml
 
 import android.content.Context
+import com.woicerec.app.data.AsrModel
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
@@ -121,6 +122,8 @@ class ModelManager(context: Context) {
 
     companion object {
         private const val HF = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"
+        private const val HF_PARAKEET =
+            "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
 
         /** Whisper-small multilingüe, cuantizado a int8 (sherpa-onnx). 358 MB en total. */
         val WHISPER_SMALL = DownloadableModel(
@@ -133,9 +136,26 @@ class ModelManager(context: Context) {
             ),
         )
 
+        /** Parakeet TDT 0.6b v3 de NVIDIA (25 idiomas europeos), int8. 672 MB en total. */
+        val PARAKEET_V3 = DownloadableModel(
+            id = "parakeet-tdt-0.6b-v3-int8",
+            label = "Parakeet v3 (int8)",
+            files = listOf(
+                ModelFile("encoder.int8.onnx", "$HF_PARAKEET/encoder.int8.onnx", 653_312_901),
+                ModelFile("decoder.int8.onnx", "$HF_PARAKEET/decoder.int8.onnx", 11_845_274),
+                ModelFile("joiner.int8.onnx", "$HF_PARAKEET/joiner.int8.onnx", 6_355_277),
+                ModelFile("tokens.txt", "$HF_PARAKEET/tokens.txt", 93_939),
+            ),
+        )
+
+        fun forAsr(model: AsrModel) = when (model) {
+            AsrModel.WHISPER_SMALL -> WHISPER_SMALL
+            AsrModel.PARAKEET_V3 -> PARAKEET_V3
+        }
+
         /** Modelos que ya no se usan; sus archivos se borran al iniciar. */
         private val OBSOLETE = listOf("speaker-campplus")
 
-        val ALL = listOf(WHISPER_SMALL)
+        val ALL = listOf(WHISPER_SMALL, PARAKEET_V3)
     }
 }

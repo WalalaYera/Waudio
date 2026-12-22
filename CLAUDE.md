@@ -15,7 +15,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Tutorial deslizable (bienvenida, Grabar, Biblioteca, Escuchar, Ajustes) | ✅ | `ui/onboarding/OnboardingScreen.kt`; se muestra una vez |
-| Última página: descargar Whisper con un botón | ✅ | La descarga sigue al tocar Empezar; si se omite, queda en Ajustes |
+| Última página: descargar el modelo de transcripción con un botón | ✅ | La descarga sigue al tocar Empezar; si se omite, queda en Ajustes |
 | Aviso si se va a descargar con datos móviles | ✅ | |
 | "Ver el tutorial de nuevo" en Ajustes → Ayuda | ✅ | |
 
@@ -67,14 +67,18 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Whisper-small int8 en el teléfono (sherpa-onnx) | ✅ | 375 MB, se descarga desde Ajustes con avance y reanudación |
+| Parakeet v3 int8, elegible en Ajustes → Transcripción | ✅ | 672 MB y ~1,6 GB de RAM. En PC, con 100 frases en español (FLEURS), 2,9 % de palabras erradas contra 5,3 % de Whisper-small; con murmullo, 11,8 % contra 23,6 %; unas 5 veces más rápido. Detecta el idioma solo. Whisper sigue por defecto hasta medirlo en teléfonos |
 | Silero VAD: cortar en cada pausa (0,4 s, máx. 12 s) | ✅ | En assets, 630 KB |
-| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; tiempos estimados dentro de cada tramo (~0,4 s de error) |
+| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; con Whisper, tiempos estimados dentro de cada tramo (~0,4 s de error) |
 | Idioma: español, inglés o automático | ✅ | |
 | ~~Identificación de hablantes~~ | ❌ | Quitada en 0.6.0: con CAM++ y clustering propio, en audios reales de 2 personas salían 5 o 6 hablantes. Las columnas `speaker`, `embedding` y `speakerCount` quedan en la base sin uso |
 | Medir velocidad y calidad en teléfonos reales | ⬜ | En el PC: 0,45× la duración del audio |
-| Tiempos exactos por palabra | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
-| Modelos alternativos (Whisper turbo, Parakeet) | ⬜ | Si Whisper-small resulta lento o impreciso |
-| Análisis en segundo plano con WorkManager | ⬜ | Hoy se pierde si el sistema cierra la app |
+| Tiempos por palabra con Parakeet | ✅ | `ml/TokenWords.kt` une los tokens en palabras |
+| Tiempos por palabra con Whisper | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
+| Canary-180m como opción liviana | ⬜ | 207 MB; en PC, 4,4 % de palabras erradas (13,7 % con murmullo). Para teléfonos donde Parakeet no quepa |
+| ~~Whisper turbo~~ | ❌ | Descartado: más lento, 2,3 GB de RAM y repite palabras en tramos largos |
+| Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla |
+| Análisis en segundo plano con WorkManager | ⬜ | Hoy hay que relanzarlo a mano si el sistema cierra la app |
 | Transcripción en la nube (opcional) | ⬜ | Solo si el usuario la activa |
 
 ### Sonidos sin voz
@@ -119,7 +123,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases y unión de tokens en palabras).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

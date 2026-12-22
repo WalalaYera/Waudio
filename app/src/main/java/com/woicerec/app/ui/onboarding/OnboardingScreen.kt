@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woicerec.app.R
 import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.data.AppSettings
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.ModelCard
@@ -176,8 +177,11 @@ private fun InfoPage(page: Page) {
 /** Última página: descargar los modelos ahora o dejarlo para después. */
 @Composable
 private fun ModelPage() {
-    val models = (LocalContext.current.applicationContext as WoiceRecApp).container.models
-    val whisper by models.state(ModelManager.WHISPER_SMALL).collectAsStateWithLifecycle()
+    val container = (LocalContext.current.applicationContext as WoiceRecApp).container
+    // El modelo elegido en Ajustes: importa al repetir el tutorial.
+    val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
+    val model = ModelManager.forAsr(settings.asrModel)
+    val state by container.models.state(model).collectAsStateWithLifecycle()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -205,10 +209,10 @@ private fun ModelPage() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        ModelCard(ModelManager.WHISPER_SMALL, "Necesario para transcribir.")
+        ModelCard(model, "Necesario para transcribir.")
         Spacer(Modifier.height(8.dp))
         Text(
-            when (whisper) {
+            when (state) {
                 is ModelState.Downloading -> "Puedes tocar Empezar: la descarga sigue mientras usas la app."
                 ModelState.Ready -> "Listo. Ya puedes transcribir."
                 else -> "Si prefieres hacerlo después, lo encuentras en Ajustes → Transcripción. " +

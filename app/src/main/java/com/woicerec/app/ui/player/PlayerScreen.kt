@@ -62,6 +62,7 @@ import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.DeleteDialog
 import com.woicerec.app.ui.RenameDialog
@@ -99,7 +100,7 @@ fun PlayerScreen(
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
             },
             actions = {
-                // Rehacer la transcripción, por ejemplo tras cambiar de idioma.
+                // Rehacer la transcripción, por ejemplo tras cambiar de modelo o de idioma.
                 if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
                     IconButton(onClick = vm::analyze) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
                 }
@@ -138,7 +139,7 @@ fun PlayerScreen(
                     Column(Modifier.padding(24.dp)) {
                         Text(
                             when {
-                                !modelReady -> "Descarga el modelo de transcripción en Ajustes para transcribir esta grabación."
+                                !modelReady -> "Descarga ${ModelManager.forAsr(settings.asrModel).label} en Ajustes para transcribir esta grabación."
                                 status == AnalysisStatus.FAILED -> "No se pudo transcribir esta grabación."
                                 else -> "Esta grabación no está transcrita."
                             },

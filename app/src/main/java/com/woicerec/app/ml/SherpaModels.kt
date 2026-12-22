@@ -5,10 +5,12 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
+import com.woicerec.app.data.AsrModel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -70,64 +72,97 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 }
 
 /**
- * Whisper-small int8 sobre sherpa-onnx. El modelo se carga la primera vez que se
- * usa (unos segundos, ~400 MB de RAM) y se mantiene en memoria hasta [release].
+ * Transcripción con Whisper-small o Parakeet v3 (int8) sobre sherpa-onnx. El modelo
+ * se carga la primera vez que se usa y se mantiene en memoria hasta [release]. Solo
+ * hay uno cargado a la vez: Parakeet usa cerca de 1,6 GB de RAM medido en PC.
  */
-class WhisperTranscriber(private val models: ModelManager) : Transcriber {
+class SherpaTranscriber(private val models: ModelManager) : Transcriber {
+
+    private data class Key(val model: AsrModel, val language: String)
 
     private val lock = Mutex()
     private var recognizer: OfflineRecognizer? = null
-    private var loadedLanguage: String? = null
+    private var loaded: Key? = null
 
-    override suspend fun transcribe(pcm: FloatArray, offsetMs: Long, language: String): List<TranscribedPhrase> =
-        lock.withLock {
-            check(models.isReady(ModelManager.WHISPER_SMALL)) { "El modelo Whisper no está descargado" }
-            val rec = recognizerFor(language)
-            val stream = rec.createStream()
-            try {
-                stream.acceptWaveform(pcm, SAMPLE_RATE)
-                rec.decode(stream)
-                val text = rec.getResult(stream).text.trim()
-                if (text.isEmpty()) {
-                    emptyList()
-                } else {
-                    val endMs = offsetMs + pcm.size * 1000L / SAMPLE_RATE
-                    listOf(TranscribedPhrase(TimeSpan(offsetMs, endMs), text))
-                }
-            } finally {
-                stream.release()
+    override suspend fun transcribe(
+        pcm: FloatArray,
+        offsetMs: Long,
+        language: String,
+        model: AsrModel,
+    ): Transcript = lock.withLock {
+        val files = ModelManager.forAsr(model)
+        check(models.isReady(files)) { "El modelo ${files.label} no está descargado" }
+        val rec = recognizerFor(model, language)
+        val stream = rec.createStream()
+        try {
+            stream.acceptWaveform(pcm, SAMPLE_RATE)
+            rec.decode(stream)
+            val result = rec.getResult(stream)
+            val words = when (model) {
+                AsrModel.WHISPER_SMALL -> emptyList()
+                AsrModel.PARAKEET_V3 ->
+                    TokenWords.join(result.tokens.toList(), result.timestamps, result.durations, offsetMs)
             }
+            Transcript(result.text.trim(), words)
+        } finally {
+            stream.release()
         }
+    }
 
-    private fun recognizerFor(language: String): OfflineRecognizer {
-        // "auto" = Whisper detecta el idioma (cadena vacía en sherpa-onnx).
-        val lang = if (language == "auto") "" else language
-        recognizer?.let { if (loadedLanguage == lang) return it }
+    private fun recognizerFor(model: AsrModel, language: String): OfflineRecognizer {
+        // "auto" = Whisper detecta el idioma (cadena vacía en sherpa-onnx). Parakeet siempre lo detecta.
+        val lang = if (language == "auto" || model == AsrModel.PARAKEET_V3) "" else language
+        val key = Key(model, lang)
+        recognizer?.let { if (loaded == key) return it }
+        // Liberar antes de cargar el otro, para no tener los dos en memoria.
         recognizer?.release()
-        val m = ModelManager.WHISPER_SMALL
+        recognizer = null
+        loaded = null
         val config = OfflineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-            modelConfig = OfflineModelConfig(
-                whisper = OfflineWhisperModelConfig(
-                    encoder = models.file(m, "small-encoder.int8.onnx").absolutePath,
-                    decoder = models.file(m, "small-decoder.int8.onnx").absolutePath,
-                    language = lang,
-                    task = "transcribe",
-                ),
-                tokens = models.file(m, "small-tokens.txt").absolutePath,
-                modelType = "whisper",
-                numThreads = threads,
-            ),
+            modelConfig = when (model) {
+                AsrModel.WHISPER_SMALL -> whisperConfig(lang)
+                AsrModel.PARAKEET_V3 -> parakeetConfig()
+            },
         )
         return OfflineRecognizer(null, config).also {
             recognizer = it
-            loadedLanguage = lang
+            loaded = key
         }
+    }
+
+    private fun whisperConfig(lang: String): OfflineModelConfig {
+        val m = ModelManager.WHISPER_SMALL
+        return OfflineModelConfig(
+            whisper = OfflineWhisperModelConfig(
+                encoder = models.file(m, "small-encoder.int8.onnx").absolutePath,
+                decoder = models.file(m, "small-decoder.int8.onnx").absolutePath,
+                language = lang,
+                task = "transcribe",
+            ),
+            tokens = models.file(m, "small-tokens.txt").absolutePath,
+            modelType = "whisper",
+            numThreads = threads,
+        )
+    }
+
+    private fun parakeetConfig(): OfflineModelConfig {
+        val m = ModelManager.PARAKEET_V3
+        return OfflineModelConfig(
+            transducer = OfflineTransducerModelConfig(
+                encoder = models.file(m, "encoder.int8.onnx").absolutePath,
+                decoder = models.file(m, "decoder.int8.onnx").absolutePath,
+                joiner = models.file(m, "joiner.int8.onnx").absolutePath,
+            ),
+            tokens = models.file(m, "tokens.txt").absolutePath,
+            modelType = "nemo_transducer",
+            numThreads = threads,
+        )
     }
 
     suspend fun release() = lock.withLock {
         recognizer?.release()
         recognizer = null
-        loadedLanguage = null
+        loaded = null
     }
 }
