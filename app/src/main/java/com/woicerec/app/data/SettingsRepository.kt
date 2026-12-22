@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.map
 
 enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+/** WALLPAPER usa los colores del fondo de pantalla (Android 12 o superior). */
+enum class AppPalette { CORAL, FOREST, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER }
 /** [aacBitRate] solo se usa en M4A; WAV va sin comprimir. */
 enum class AudioQuality(val sampleRate: Int, val aacBitRate: Int) {
     LOW(16_000, 32_000),
@@ -47,6 +49,9 @@ data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,
     val fontScale: Float = 1f,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val palette: AppPalette = AppPalette.CORAL,
+    /** Fondo negro puro con el tema oscuro. */
+    val amoled: Boolean = false,
     val quality: AudioQuality = AudioQuality.STANDARD,
     val format: RecordFormat = RecordFormat.M4A,
     val asrModel: AsrModel = AsrModel.CANARY_180M,
@@ -67,6 +72,8 @@ class SettingsRepository(private val context: Context) {
         val font = stringPreferencesKey("font")
         val fontScale = floatPreferencesKey("font_scale")
         val theme = stringPreferencesKey("theme")
+        val palette = stringPreferencesKey("palette")
+        val amoled = booleanPreferencesKey("amoled")
         val quality = stringPreferencesKey("quality")
         val format = stringPreferencesKey("record_format")
         val asrModel = stringPreferencesKey("asr_model")
@@ -86,6 +93,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.font] = s.font.name
             prefs[Keys.fontScale] = s.fontScale
             prefs[Keys.theme] = s.theme.name
+            prefs[Keys.palette] = s.palette.name
+            prefs[Keys.amoled] = s.amoled
             prefs[Keys.quality] = s.quality.name
             prefs[Keys.format] = s.format.name
             prefs[Keys.asrModel] = s.asrModel.name
@@ -104,6 +113,8 @@ class SettingsRepository(private val context: Context) {
             font = enumOr(this[Keys.font], d.font),
             fontScale = this[Keys.fontScale] ?: d.fontScale,
             theme = enumOr(this[Keys.theme], d.theme),
+            palette = enumOr(this[Keys.palette], d.palette),
+            amoled = this[Keys.amoled] ?: d.amoled,
             quality = enumOr(this[Keys.quality], d.quality),
             format = enumOr(this[Keys.format], d.format),
             asrModel = enumOr(this[Keys.asrModel], d.asrModel),

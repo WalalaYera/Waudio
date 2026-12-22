@@ -3,14 +3,26 @@ package com.woicerec.app.ui.player
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,30 +40,21 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,15 +78,20 @@ import com.woicerec.app.data.SegmentKind
 import com.woicerec.app.export.TranscriptSharer
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
+import com.woicerec.app.ui.BouncyButton
+import com.woicerec.app.ui.ButtonGroup
+import com.woicerec.app.ui.CircleButton
 import com.woicerec.app.ui.DeleteDialog
 import com.woicerec.app.ui.EditPhraseDialog
+import com.woicerec.app.ui.GroupButton
+import com.woicerec.app.ui.GroupGap
 import com.woicerec.app.ui.RenameDialog
 import com.woicerec.app.ui.RetranscribeDialog
+import com.woicerec.app.ui.formatDate
 import com.woicerec.app.ui.formatDuration
-import com.woicerec.app.ui.theme.SoundColor
+import com.woicerec.app.ui.groupShape
 import com.woicerec.app.ui.theme.toFamily
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     recordingId: Long,
@@ -96,7 +104,6 @@ fun PlayerScreen(
     val ui by vm.ui.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val modelState by vm.modelState.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -121,71 +128,61 @@ fun PlayerScreen(
         ExportDialog(title, render = vm::export, onDismiss = { exporting = false })
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(rec?.recording?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
-            },
-            actions = {
-                // Rehacer la transcripción, por ejemplo tras cambiar de modelo o de idioma.
-                if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
-                    IconButton(onClick = {
+    if (menu) {
+        val done = rec?.recording?.status == AnalysisStatus.DONE
+        ActionSheet(
+            title,
+            buildList {
+                if (done && rec?.segments.orEmpty().any { it.kind == SegmentKind.SPEECH }) {
+                    add("Copiar transcripción" to { copyText(context, vm.plainText()) })
+                    add("Compartir como texto" to { shareText(context, title, vm.plainText()) })
+                    add("Exportar archivo" to { exporting = true })
+                }
+                add("Compartir audio" to {
+                    rec?.recording?.let { TranscriptSharer.shareAudio(context, it.title, it.filePath) }
+                })
+                // Por ejemplo, tras cambiar de modelo o de idioma.
+                if (done && modelState is ModelState.Ready) {
+                    add("Volver a transcribir" to {
                         if (rec?.segments.orEmpty().any { it.edited }) retranscribing = true else vm.analyze()
-                    }) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
+                    })
                 }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Más opciones") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        val hasText = rec?.recording?.status == AnalysisStatus.DONE &&
-                            rec?.segments.orEmpty().any { it.kind == SegmentKind.SPEECH }
-                        if (hasText) {
-                            DropdownMenuItem(
-                                text = { Text("Copiar transcripción") },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
-                                onClick = { menu = false; copyText(context, vm.plainText()) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Compartir como texto") },
-                                leadingIcon = { Icon(Icons.Filled.Share, null) },
-                                onClick = { menu = false; shareText(context, title, vm.plainText()) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Exportar archivo") },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_export), null) },
-                                onClick = { menu = false; exporting = true },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("Compartir audio") },
-                            leadingIcon = { Icon(Icons.Filled.Share, null) },
-                            onClick = {
-                                menu = false
-                                rec?.recording?.let { TranscriptSharer.shareAudio(context, it.title, it.filePath) }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Renombrar") },
-                            leadingIcon = { Icon(Icons.Filled.Edit, null) },
-                            onClick = { menu = false; renaming = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Borrar", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                            onClick = { menu = false; deleting = true },
-                        )
-                    }
-                }
+                add("Renombrar" to { renaming = true })
+                add("Borrar" to { deleting = true })
             },
+            onDismiss = { menu = false },
         )
+    }
 
-        TabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Transcripción") })
-            Tab(tab == 1, onClick = { tab = 1 }, text = { Text("Sonidos") })
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleButton("Volver", onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                rec?.recording?.let {
+                    Text(
+                        formatDate(it.createdAt),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            CircleButton("Más opciones", { menu = true }) { Icon(Icons.Filled.MoreVert, null) }
         }
 
         val segments = rec?.segments.orEmpty()
-        val shown = segments.filter { it.kind == if (tab == 0) SegmentKind.SPEECH else SegmentKind.SOUND }
+        val shown = segments.filter { it.kind == SegmentKind.SPEECH }
         Column(Modifier.weight(1f)) {
             val status = rec?.recording?.status
             val modelReady = modelState is ModelState.Ready
@@ -209,7 +206,7 @@ fun PlayerScreen(
                         }
                     }
                 shown.isEmpty() ->
-                    Placeholder(if (tab == 0) "No se detectó voz" else "Sin sonidos detectados")
+                    Placeholder("No se detectó voz")
                 else -> Transcript(
                     title = title,
                     segments = shown,
@@ -222,11 +219,10 @@ fun PlayerScreen(
             }
         }
 
-        Marks(rec?.marks.orEmpty(), onSeek = vm::seekTo)
-
         Controls(
             ui = ui,
             segments = segments,
+            marks = rec?.marks.orEmpty(),
             noiseLevel = settings.noiseLevel,
             noiseModel = settings.noiseModel,
             onSeek = vm::seekTo,
@@ -266,7 +262,7 @@ private const val TOO_LONG = "La transcripción es muy larga. Usa «Exportar arc
 private fun Marks(marks: List<Mark>, onSeek: (Long) -> Unit) {
     if (marks.isEmpty()) return
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(marks.sortedBy { it.positionMs }, key = { it.id }) { m ->
@@ -274,6 +270,7 @@ private fun Marks(marks: List<Mark>, onSeek: (Long) -> Unit) {
                 onClick = { onSeek(m.positionMs) },
                 label = { Text(formatDuration(m.positionMs)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_flag), "Marca", Modifier.size(16.dp)) },
+                shape = CircleShape,
             )
         }
     }
@@ -281,7 +278,7 @@ private fun Marks(marks: List<Mark>, onSeek: (Long) -> Unit) {
 
 /**
  * Transcripción como chat: una burbuja por frase, todas a la izquierda (no hay
- * "mensajes propios"). Los sonidos van al centro, como avisos del chat.
+ * "mensajes propios").
  * La frase actual se resalta; tocar una salta a ese momento y mantenerla
  * presionada permite copiarla, compartirla o corregirla.
  */
@@ -303,15 +300,11 @@ private fun Transcript(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
     ) {
         itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
             val active = i == currentIndex
-            if (seg.kind == SegmentKind.SOUND) {
-                SoundNotice(seg, active, onSeek)
-            } else {
-                Bubble(title, seg, active, fontFamily, fontScale, onSeek, onEdit)
-            }
+            Bubble(title, seg, active, fontFamily, fontScale, onSeek, onEdit)
         }
     }
 }
@@ -333,35 +326,37 @@ private fun Bubble(
     if (editing) {
         EditPhraseDialog(seg.text, onConfirm = { editing = false; onEdit(seg.id, it) }, onDismiss = { editing = false })
     }
-    val accent = MaterialTheme.colorScheme.primary
-    val fill = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    // Esquina superior izquierda recta: la "cola" de la burbuja, como en un chat.
-    val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (active) colors.primary else colors.surfaceContainer, label = "burbuja")
+    val ink by animateColorAsState(if (active) colors.onPrimary else colors.onSurface, label = "texto")
+    val round by animateDpAsState(if (active) 28.dp else 22.dp, spring(dampingRatio = 0.5f, stiffness = 400f), label = "esquina")
+    // Esquina inferior izquierda casi recta: la "cola" de la burbuja, como en un chat.
+    val shape = RoundedCornerShape(round, round, round, 8.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Column(
             Modifier
                 .widthIn(max = maxWidth * 0.88f)
                 .clip(shape)
                 .background(fill)
-                .then(if (active) Modifier.border(1.5.dp, accent, shape) else Modifier)
                 .combinedClickable(
                     onLongClickLabel = "Copiar, compartir o editar",
                     onLongClick = { menu = true },
                     onClick = { onSeek(seg.startMs) },
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             Text(
                 seg.text,
+                color = ink,
                 fontFamily = fontFamily,
                 fontSize = (16 * fontScale).sp,
                 lineHeight = (22 * fontScale).sp,
             )
             Text(
                 formatDuration(seg.startMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.End),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (active) ink else colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -384,27 +379,11 @@ private fun Bubble(
     }
 }
 
-/** Sonido sin voz: aviso centrado, como los mensajes del sistema en un chat. */
-@Composable
-private fun SoundNotice(seg: Segment, active: Boolean, onSeek: (Long) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        Text(
-            "${formatDuration(seg.startMs)} · ${seg.text}",
-            style = MaterialTheme.typography.labelMedium,
-            color = SoundColor,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(SoundColor.copy(alpha = if (active) 0.25f else 0.10f))
-                .clickable { onSeek(seg.startMs) }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
-}
-
 @Composable
 private fun Controls(
     ui: PlaybackUi,
     segments: List<Segment>,
+    marks: List<Mark>,
     noiseLevel: NoiseLevel,
     noiseModel: NoiseModel,
     onSeek: (Long) -> Unit,
@@ -414,61 +393,129 @@ private fun Controls(
     onVoiceOnly: () -> Unit,
     onNoise: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Timeline(ui.positionMs, ui.durationMs, segments, onSeek)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(ui.positionMs), style = MaterialTheme.typography.labelMedium)
-            Text(formatDuration(ui.durationMs), style = MaterialTheme.typography.labelMedium)
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = ui.speed != 1f, onClick = onSpeed, label = { Text("${ui.speed}×") })
-            FilterChip(selected = ui.voiceOnly, onClick = onVoiceOnly, label = { Text("Solo voz") })
-            FilterChip(
-                selected = noiseLevel != NoiseLevel.OFF,
-                onClick = onNoise,
-                label = {
-                    Text(
-                        when (noiseLevel) {
-                            NoiseLevel.OFF -> "Reducir ruido"
-                            NoiseLevel.LIGHT -> "Ruido: suave"
-                            NoiseLevel.STRONG -> "Ruido: fuerte"
-                        },
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp), color = colors.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp)) {
+            Marks(marks, onSeek)
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Timeline(ui.positionMs, ui.durationMs, segments, marks, onSeek)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatDuration(ui.positionMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text(formatDuration(ui.durationMs), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BouncyButton(
+                        { onSkip(-10_000) },
+                        Modifier.weight(1f),
+                        shape = RoundedCornerShape(38.dp, 14.dp, 14.dp, 38.dp),
+                        minHeight = 76.dp,
+                        description = "Retroceder 10 segundos",
+                    ) { Icon(painterResource(R.drawable.ic_replay10), null, Modifier.size(28.dp)) }
+                    val corner by animateDpAsState(
+                        if (ui.playing) 22.dp else 38.dp, spring(dampingRatio = 0.45f, stiffness = 400f), label = "botón",
                     )
-                },
-            )
-        }
-        if (noiseLevel != NoiseLevel.OFF) {
-            Text(
-                when (ui.noiseWarning) {
-                    NoiseWarning.FAILED -> "No se pudo cargar el supresor de ruido."
-                    NoiseWarning.TOO_SLOW ->
-                        if (noiseModel == NoiseModel.QUALITY) {
-                            "El audio puede cortarse. En Ajustes, elige el modelo Rápido."
+                    BouncyButton(
+                        onToggle,
+                        Modifier.weight(1.7f),
+                        shape = RoundedCornerShape(corner),
+                        container = colors.primary,
+                        content = colors.onPrimary,
+                        minHeight = 76.dp,
+                        description = if (ui.playing) "Pausar" else "Reproducir",
+                    ) {
+                        if (ui.playing) {
+                            Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(40.dp))
                         } else {
-                            "El audio puede cortarse: baja la velocidad o apaga la reducción de ruido."
+                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(44.dp))
                         }
-                    null -> "Modelo ${noiseModel.label} · el archivo original no cambia"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (ui.noiseWarning == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-            )
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { onSkip(-10_000) }) { Icon(painterResource(R.drawable.ic_replay10), "Retroceder 10 s") }
-            FilledIconButton(onClick = onToggle, modifier = Modifier.size(64.dp)) {
-                if (ui.playing) {
-                    Icon(painterResource(R.drawable.ic_pause), "Pausar", Modifier.size(32.dp))
-                } else {
-                    Icon(Icons.Filled.PlayArrow, "Reproducir", Modifier.size(32.dp))
+                    }
+                    BouncyButton(
+                        { onSkip(10_000) },
+                        Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp, 38.dp, 38.dp, 14.dp),
+                        minHeight = 76.dp,
+                        description = "Avanzar 10 segundos",
+                    ) { Icon(painterResource(R.drawable.ic_forward10), null, Modifier.size(28.dp)) }
+                }
+                ButtonGroup(
+                    listOf(
+                        GroupButton("Solo voz", ui.voiceOnly, onVoiceOnly),
+                        GroupButton(
+                            when (noiseLevel) {
+                                NoiseLevel.OFF -> "Reducir ruido"
+                                NoiseLevel.LIGHT -> "Ruido: suave"
+                                NoiseLevel.STRONG -> "Ruido: fuerte"
+                            },
+                            noiseLevel != NoiseLevel.OFF,
+                            onNoise,
+                            weight = 1.2f,
+                        ),
+                        GroupButton("${ui.speed.toString().removeSuffix(".0").replace('.', ',')}×", ui.speed != 1f, onSpeed, weight = 0.6f),
+                    ),
+                    Modifier.padding(top = 8.dp),
+                    exclusive = false,
+                )
+                if (noiseLevel != NoiseLevel.OFF) {
+                    Text(
+                        when (ui.noiseWarning) {
+                            NoiseWarning.FAILED -> "No se pudo cargar el supresor de ruido."
+                            NoiseWarning.TOO_SLOW ->
+                                if (noiseModel == NoiseModel.QUALITY) {
+                                    "El audio puede cortarse. En Ajustes, elige el modelo Rápido."
+                                } else {
+                                    "El audio puede cortarse: baja la velocidad o apaga la reducción de ruido."
+                                }
+                            null -> "Modelo ${noiseModel.label} · el archivo original no cambia"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ui.noiseWarning == null) colors.onSurfaceVariant else colors.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
-            IconButton(onClick = { onSkip(10_000) }) { Icon(painterResource(R.drawable.ic_forward10), "Avanzar 10 s") }
+        }
+    }
+}
+
+/** Menú de la grabación: una hoja que sube desde abajo. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionSheet(title: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(GroupGap),
+        ) {
+            Text(
+                title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
+            )
+            actions.forEachIndexed { i, (label, run) ->
+                Surface(
+                    onClick = { onDismiss(); run() },
+                    shape = groupShape(i, actions.size),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        label,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (label == "Borrar") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    )
+                }
+            }
         }
     }
 }

@@ -1,17 +1,47 @@
 package com.woicerec.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -20,69 +50,72 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.woicerec.app.R
+import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.audio.RecState
 import com.woicerec.app.ui.library.LibraryScreen
 import com.woicerec.app.ui.player.PlayerScreen
 import com.woicerec.app.ui.recorder.RecorderScreen
+import com.woicerec.app.ui.settings.SettingsPage
+import com.woicerec.app.ui.settings.SettingsPageScreen
 import com.woicerec.app.ui.settings.SettingsScreen
 
 private object Routes {
     const val LIBRARY = "library"
     const val RECORDER = "recorder"
     const val SETTINGS = "settings"
+    const val SETTINGS_PAGE = "settings/{page}"
     const val PLAYER = "player/{id}?at={at}"
     fun player(id: Long, atMs: Long) = "player/$id?at=$atMs"
+    fun settings(page: SettingsPage) = "settings/${page.name}"
 }
 
-private data class Tab(val route: String, val label: String, val icon: @Composable () -> Unit)
+/** Alto de la píldora más su margen: lo que las listas dejan libre abajo. */
+private val NavSpace = 116.dp
 
 @Composable
 fun WoiceRecNavHost() {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
+    val goTo: (String) -> Unit = { route ->
+        nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id)
+            launchSingleTop = true
+        }
+    }
 
-    val tabs = listOf(
-        Tab(Routes.LIBRARY, "Biblioteca") { Icon(painterResource(R.drawable.ic_library), null) },
-        Tab(Routes.RECORDER, "Grabar") { Icon(painterResource(R.drawable.ic_mic), null) },
-        Tab(Routes.SETTINGS, "Ajustes") { Icon(Icons.Filled.Settings, null) },
+    // El contenido pasa por debajo de la píldora; cada pantalla deja este espacio al final.
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    val padding = PaddingValues(
+        start = safe.calculateStartPadding(direction),
+        end = safe.calculateEndPadding(direction),
+        top = safe.calculateTopPadding(),
+        bottom = safe.calculateBottomPadding() + NavSpace,
     )
 
-    Scaffold(
-        bottomBar = {
-            // El reproductor ocupa toda la pantalla: sin barra inferior.
-            if (current != Routes.PLAYER) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = current == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = tab.icon,
-                            label = { Text(tab.label) },
-                        )
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        NavHost(nav, startDestination = Routes.LIBRARY, modifier = Modifier.padding(padding)) {
+    Box(Modifier.fillMaxSize()) {
+        NavHost(nav, startDestination = Routes.LIBRARY, modifier = Modifier.fillMaxSize()) {
             composable(Routes.LIBRARY) {
-                LibraryScreen(onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) })
+                LibraryScreen(padding, onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) })
             }
             composable(Routes.RECORDER) {
-                RecorderScreen(onSaved = {
-                    nav.navigate(Routes.LIBRARY) {
-                        popUpTo(nav.graph.findStartDestination().id)
-                        launchSingleTop = true
-                    }
-                })
+                RecorderScreen(
+                    padding,
+                    onSaved = { goTo(Routes.LIBRARY) },
+                    onOpenSettings = { nav.navigate(Routes.settings(SettingsPage.RECORDING)) },
+                )
             }
-            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(padding, onOpen = { nav.navigate(Routes.settings(it)) })
+            }
+            composable(Routes.SETTINGS_PAGE, arguments = listOf(navArgument("page") { type = NavType.StringType })) {
+                SettingsPageScreen(
+                    page = SettingsPage.valueOf(it.arguments!!.getString("page")!!),
+                    padding = padding,
+                    onBack = { nav.popBackStack() },
+                )
+            }
             composable(
                 Routes.PLAYER,
                 arguments = listOf(
@@ -96,6 +129,85 @@ fun WoiceRecNavHost() {
                     onBack = { nav.popBackStack() },
                 )
             }
+        }
+        // El reproductor ocupa toda la pantalla.
+        AnimatedVisibility(
+            visible = current != Routes.PLAYER,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            NavPill(current, goTo)
+        }
+    }
+}
+
+/** Navegación flotante. Solo la pestaña abierta muestra su nombre; Grabar siempre destaca. */
+@Composable
+private fun NavPill(current: String?, goTo: (String) -> Unit) {
+    val session = (LocalContext.current.applicationContext as WoiceRecApp).container.session
+    val rec by session.ui.collectAsStateWithLifecycle()
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+        modifier = Modifier.navigationBarsPadding().padding(16.dp),
+    ) {
+        Row(
+            Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val recorder = current == Routes.RECORDER
+            NavItem("Biblioteca", R.drawable.ic_library, current == Routes.LIBRARY) { goTo(Routes.LIBRARY) }
+            NavItem(
+                "Grabar",
+                R.drawable.ic_mic,
+                recorder,
+                main = true,
+                // Si se está grabando y se mira otra pantalla, el botón muestra el tiempo.
+                text = if (!recorder && rec.state != RecState.IDLE) formatDuration(rec.elapsedMs) else null,
+            ) { goTo(Routes.RECORDER) }
+            NavItem("Ajustes", R.drawable.ic_tune, current?.startsWith(Routes.SETTINGS) == true) { goTo(Routes.SETTINGS) }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(
+    label: String,
+    icon: Int,
+    selected: Boolean,
+    main: Boolean = false,
+    text: String? = null,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
+    val size = if (main) 66.dp else 54.dp
+    val shown = text ?: label.takeIf { selected }
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (main) colors.primary else if (selected) colors.secondaryContainer else Color.Transparent,
+        contentColor = if (main) colors.onPrimary else if (selected) colors.onSecondaryContainer else colors.onSurface,
+        interactionSource = source,
+        modifier = Modifier.bouncy(source).semantics {
+            role = Role.Tab
+            contentDescription = if (text != null) "$label, grabando" else label
+        },
+    ) {
+        Row(
+            Modifier
+                .sizeIn(minWidth = size, minHeight = size)
+                .padding(horizontal = if (shown != null) 20.dp else 0.dp)
+                .animateContentSize(spring(dampingRatio = 0.65f, stiffness = 500f)),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), null)
+            if (shown != null) Text(shown, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

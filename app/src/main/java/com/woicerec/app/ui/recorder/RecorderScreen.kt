@@ -5,43 +5,49 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.woicerec.app.R
 import com.woicerec.app.audio.RecState
-import com.woicerec.app.audio.RecordingSession
+import com.woicerec.app.ui.BigTitle
+import com.woicerec.app.ui.BouncyButton
+import com.woicerec.app.ui.ButtonText
+import com.woicerec.app.ui.GroupGap
+import com.woicerec.app.ui.cappedSp
 import com.woicerec.app.ui.formatDuration
+import com.woicerec.app.ui.settings.label
 
 @Composable
 fun RecorderScreen(
+    padding: PaddingValues,
     onSaved: () -> Unit,
+    onOpenSettings: () -> Unit,
     vm: RecorderViewModel = viewModel(factory = RecorderViewModel.Factory),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -64,81 +70,94 @@ fun RecorderScreen(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(formatDuration(ui.elapsedMs), style = MaterialTheme.typography.displayLarge)
-        Text(
-            when (ui.state) {
-                RecState.IDLE -> "Listo para grabar"
-                RecState.RECORDING -> "Grabando"
-                RecState.PAUSED -> "En pausa"
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(32.dp))
-        Waveform(ui.levels, Modifier.fillMaxWidth().height(96.dp))
-        // Pendiente: aviso "voz detectada / sonido sin voz" y transcripción en vivo (VAD + ASR streaming).
-        Spacer(Modifier.height(48.dp))
+    val settings by vm.settings.collectAsStateWithLifecycle(null)
+    val recording = ui.state == RecState.RECORDING
+    val idle = ui.state == RecState.IDLE
 
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ui.state != RecState.IDLE) {
-                OutlinedIconButton(
-                    onClick = { if (ui.state == RecState.RECORDING) vm.pause() else vm.resume() },
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(
-                        painterResource(if (ui.state == RecState.RECORDING) R.drawable.ic_pause else R.drawable.ic_mic),
-                        contentDescription = if (ui.state == RecState.RECORDING) "Pausar" else "Reanudar",
-                    )
-                }
-            }
-            FilledIconButton(
-                onClick = { if (ui.state == RecState.IDLE) onRecord() else vm.stop() },
-                modifier = Modifier.size(80.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error),
-            ) {
-                Icon(
-                    painterResource(if (ui.state == RecState.IDLE) R.drawable.ic_mic else R.drawable.ic_stop),
-                    contentDescription = if (ui.state == RecState.IDLE) "Grabar" else "Detener y guardar",
-                    modifier = Modifier.size(36.dp),
+    // null: todavía no se sabe si hay voz, o este teléfono no permite saberlo.
+    var voice by remember { mutableStateOf<Boolean?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(recording) {
+        voice = null
+        if (recording) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { vm.voice().collect { voice = it } }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).padding(top = 20.dp)) {
+            if (idle) {
+                BigTitle("Nueva grabación")
+            } else {
+                Text(
+                    formatDuration(ui.elapsedMs),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = cappedSp(60), lineHeight = 1.1.em, fontFeatureSettings = "tnum",
+                    ),
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    if (recording) "Grabando" else "En pausa",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (ui.state != RecState.IDLE) {
-                OutlinedIconButton(onClick = vm::mark, modifier = Modifier.size(56.dp)) {
-                    Icon(painterResource(R.drawable.ic_flag), contentDescription = "Marcar este momento")
+        }
+        RecordButton(
+            state = ui.state,
+            level = ui.levels.lastOrNull() ?: 0f,
+            voice = voice,
+            onClick = { if (idle) onRecord() else vm.stop() },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 112.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (idle) {
+                settings?.let {
+                    BouncyButton(
+                        onOpenSettings,
+                        container = MaterialTheme.colorScheme.surfaceContainer,
+                        content = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        ButtonText("${it.format.name} · Calidad ${it.quality.label.lowercase()}", Modifier.padding(horizontal = 16.dp))
+                    }
                 }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    BouncyButton(
+                        { if (recording) vm.pause() else vm.resume() },
+                        Modifier.weight(1f),
+                        shape = RoundedCornerShape(32.dp, 12.dp, 12.dp, 32.dp),
+                        minHeight = 64.dp,
+                    ) { ButtonText(if (recording) "Pausar" else "Reanudar") }
+                    BouncyButton(
+                        vm::mark,
+                        Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp, 32.dp, 32.dp, 12.dp),
+                        minHeight = 64.dp,
+                    ) { ButtonText("Marcar") }
+                }
+                Text(
+                    when (ui.marks.size) {
+                        0 -> "Puedes bloquear el teléfono: la grabación sigue."
+                        1 -> "1 marca, en ${formatDuration(ui.marks.last())}"
+                        else -> "${ui.marks.size} marcas, la última en ${formatDuration(ui.marks.last())}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
-        }
-        if (ui.state != RecState.IDLE) {
-            Text(
-                when (ui.marks.size) {
-                    0 -> "Puedes bloquear el teléfono: la grabación sigue."
-                    1 -> "1 marca, en ${formatDuration(ui.marks.last())}"
-                    else -> "${ui.marks.size} marcas, la última en ${formatDuration(ui.marks.last())}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 16.dp),
-            )
-        }
-        ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 16.dp)) }
-    }
-}
-
-@Composable
-private fun Waveform(levels: List<Float>, modifier: Modifier) {
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(modifier) {
-        val n = RecordingSession.MAX_LEVELS
-        val step = size.width / n
-        val mid = size.height / 2
-        levels.forEachIndexed { i, l ->
-            val x = (n - levels.size + i) * step + step / 2
-            val h = (l * size.height / 2).coerceAtLeast(2f)
-            drawLine(color, Offset(x, mid - h), Offset(x, mid + h), strokeWidth = step * 0.6f, cap = StrokeCap.Round)
+            ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         }
     }
 }

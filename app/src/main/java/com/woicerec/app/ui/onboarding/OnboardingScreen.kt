@@ -63,8 +63,8 @@ private val pages = listOf(
         { painterResource(R.drawable.ic_mic) },
         "Grabar",
         listOf(
-            "Abajo, en el centro, está la pestaña Grabar.",
-            "Toca el botón rojo para empezar. Puedes pausar, marcar momentos y bloquear el teléfono: la grabación sigue.",
+            "Abajo, en el centro, está el botón Grabar.",
+            "Toca el botón grande para empezar: las ondas que lo rodean muestran que te está escuchando. Puedes pausar, marcar momentos y bloquear el teléfono: la grabación sigue.",
             "Al detener, la grabación se guarda y se transcribe sola.",
         ),
     ),
@@ -73,9 +73,9 @@ private val pages = listOf(
         "Biblioteca",
         listOf(
             "Abajo a la izquierda están todas tus grabaciones.",
-            "La flechita muestra un resumen y las opciones Renombrar y Borrar.",
-            "El corazón marca favoritas. Arriba puedes buscar, también dentro de lo que se dijo.",
-            "Con Importar, o desde Compartir en otra app, agregas audios de WhatsApp o reuniones.",
+            "La flechita muestra un resumen y las opciones Favorita, Renombrar y Borrar.",
+            "Arriba puedes buscar, también dentro de lo que se dijo.",
+            "Con el botón de arriba a la derecha, o desde Compartir en otra app, agregas audios de WhatsApp o reuniones.",
         ),
     ),
     Page(
@@ -91,7 +91,7 @@ private val pages = listOf(
         { rememberVectorPainter(Icons.Filled.Settings) },
         "Ajustes",
         listOf(
-            "Abajo a la derecha: tamaño y tipo de letra, tema, calidad de grabación e idioma.",
+            "Abajo a la derecha: colores, tamaño y tipo de letra, calidad de grabación e idioma.",
             "Ahí también se descargan o eliminan los modelos.",
         ),
     ),

@@ -3,7 +3,7 @@
 Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos.
 
 - Estado del arte y matrices de selección: https://claude.ai/artifact/THVN1XBsJNzgEr66WxWtPn
-- Maqueta interactiva (referencia de diseño): https://claude.ai/artifact/JjPD3bedpmXYepFHVJw4q7
+- Maqueta interactiva (primera versión): https://claude.ai/artifact/JjPD3bedpmXYepFHVJw4q7
 - Releases de prueba (APK arm64): https://github.com/WalalaYera/WoiceRec/releases
 
 ## Estado de las funciones
@@ -26,11 +26,11 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Grabar en M4A (AAC) con permiso de micrófono | ✅ | `audio/AudioRecorder.kt` |
 | Calidad baja / estándar / alta | ✅ | 16 / 44,1 / 48 kHz |
 | Pausar y reanudar | ✅ | |
-| Cronómetro y onda en vivo | ✅ | |
+| Cronómetro | ✅ | También en la navegación si se graba desde otra pantalla |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
 | Marcas durante la grabación | ✅ | Botón de bandera y notificación; en el reproductor, tocar una marca salta ahí |
 | Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener |
-| Aviso "voz detectada / sonido sin voz" | ⬜ | Se resolverá de forma gráfica en la etapa de diseño; ver "Etapa de diseño" |
+| Ondas alrededor del botón de grabar: flor con voz, estrella con sonido sin voz | ✅ | `ui/recorder/RecordButton.kt` y `audio/VoiceMonitor.kt` (Silero VAD en vivo, solo con la pantalla visible). Antes de Android 10 siempre es flor |
 | ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
 | Formato de grabación: M4A o WAV | ✅ | Ajustes → Grabación. `audio/WavRecorder.kt`; un WAV cortado de golpe se recupera al abrir la app |
 
@@ -56,10 +56,10 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
-| Pestañas Transcripción y Sonidos | ✅ | Sonidos queda vacía hasta integrar el clasificador |
+| ~~Pestaña Sonidos~~ | ❌ | Quitada en 0.12.0 (aprobado por el usuario): estaba siempre vacía |
 | "Solo voz": saltar los tramos sin voz | ✅ | |
-| Transcripción como chat: una burbuja por frase, siempre a la izquierda | ✅ | Decisión del usuario: nunca a la derecha; los sonidos van como aviso centrado |
-| "Transcribir ahora" y ⟳ "Volver a transcribir" | ✅ | |
+| Transcripción como chat: una burbuja por frase, siempre a la izquierda | ✅ | Decisión del usuario: nunca a la derecha |
+| "Transcribir ahora" y "Volver a transcribir" (menú ⋮) | ✅ | |
 | Menú ⋮ con Renombrar y Borrar | ✅ | |
 | Copiar y compartir como texto, toda la transcripción o una frase | ✅ | Menú ⋮; en una frase, mantener presionada la burbuja |
 | Exportar archivo TXT, Markdown o SRT: compartir o guardar | ✅ | `export/TranscriptExport.kt`; tiempos opcionales en TXT y Markdown |
@@ -91,7 +91,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 
 | Función | Estado | Notas |
 |---|---|---|
-| ~~Etiquetas de sonido (YAMNet o CED-tiny)~~ | ❌ | Descartada por ahora (decisión del usuario). La pestaña Sonidos y el interruptor de Ajustes siguen en la app, sin efecto |
+| ~~Etiquetas de sonido (YAMNet o CED-tiny)~~ | ❌ | Descartada por ahora (decisión del usuario). La pestaña Sonidos y el interruptor de Ajustes se quitaron en 0.12.0 |
 | ~~Descripción en lenguaje natural ("lluvia y una puerta que se cierra")~~ | ❌ | Descartada por ahora (decisión del usuario). Investigación: CLAP, Gemma 3n |
 | Entrenar un detector propio de sonidos sin voz | ⬜ | Plan de 6 pasos en el documento de estado del arte |
 
@@ -115,6 +115,8 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 |---|---|---|
 | Fuente, tamaño de letra y vista previa | ✅ | |
 | Tema sistema / claro / oscuro | ✅ | |
+| Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Coral por defecto |
+| Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
 | Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
@@ -126,11 +128,18 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | APK por arquitectura, publicado como Release en GitHub | ✅ | Firmado con la llave de debug |
 | Firma propia y publicación en Play | ⬜ | |
 
-## Etapa de diseño
+## Diseño
 
-Cuando el usuario diga que empieza la etapa de diseño de la app, preguntarle por estos temas antes de seguir:
+Aplicado en 0.12.0 a partir de la maqueta aprobada: https://claude.ai/artifact/1anQ8TiwfLUKnXSQoPbP1S
 
-- Cómo mostrar gráficamente, mientras se graba, si se detecta voz o sonido sin voz.
+Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toman ideas y medidas, nunca código.
+
+- Colores: siempre los roles de `MaterialTheme.colorScheme`, nunca fijos. Las paletas se generan en `ui/theme/Palette.kt`; `DesignTest` exige contraste de 4,5:1 en todas.
+- Formas: 8, 12, 20, 28 y 36 dp. Las listas son grupos de tarjetas (`groupShape`) separadas por 3 dp.
+- Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
+- Movimiento: resortes en todo lo que se toca (`bouncy`). Sin vibración, porque se oiría en la grabación.
+- Piezas comunes en `ui/Components.kt`: `BigTitle`, `BouncyButton`, `CircleButton`, `ButtonGroup`, `GroupCard`.
+- Se usa Material 3 estable, sin Material Expressive, que pide compileSdk 37 y AGP 9.1.
 
 ## Desarrollo
 
@@ -138,7 +147,7 @@ Cuando el usuario diga que empieza la etapa de diseño de la app, preguntarle po
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV y línea de tiempo).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, línea de tiempo, contraste de las paletas y ondas del botón).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

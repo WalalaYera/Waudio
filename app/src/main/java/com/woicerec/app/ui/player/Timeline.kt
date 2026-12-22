@@ -13,14 +13,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.woicerec.app.data.Mark
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
 import com.woicerec.app.ml.TimeSpan
@@ -42,14 +44,16 @@ fun speechSpans(segments: List<Segment>, maxGapMs: Long = 500): List<TimeSpan> {
 
 /**
  * Línea de tiempo deslizante. Marca con color dónde hay voz y deja en gris los silencios;
- * lo que falta por escuchar va más tenue. Sin transcripción es una barra común.
+ * lo que falta por escuchar va más tenue. Los puntos son las marcas. Sin transcripción es una
+ * barra común.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, onSeek: (Long) -> Unit) {
+fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, marks: List<Mark>, onSeek: (Long) -> Unit) {
     val spans = remember(segments) { speechSpans(segments) }
     val voice = MaterialTheme.colorScheme.primary
-    val silence = MaterialTheme.colorScheme.outlineVariant
+    val silence = MaterialTheme.colorScheme.onSurfaceVariant
+    val ink = MaterialTheme.colorScheme.onSurface
     val total = durationMs.coerceAtLeast(1).toFloat()
     val position = positionMs.toFloat().coerceIn(0f, total)
     Slider(
@@ -61,32 +65,46 @@ fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, onSeek
             stateDescription = "${formatDuration(positionMs)} de ${formatDuration(durationMs)}"
         },
         thumb = {
-            Box(Modifier.size(width = 6.dp, height = 32.dp).background(voice, RoundedCornerShape(3.dp)))
+            Box(Modifier.size(width = 6.dp, height = 36.dp).background(ink, RoundedCornerShape(3.dp)))
         },
         track = {
-            Canvas(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(6.dp))) {
+            Canvas(Modifier.fillMaxWidth().height(36.dp)) {
                 val playedX = size.width * position / total
-                fun bar(x0: Float, x1: Float, color: Color) {
-                    if (x1 > x0) drawRect(color, Offset(x0, 0f), Size(x1 - x0, size.height))
+                val gap = 1.dp.toPx()
+                // Barra redondeada, partida en lo ya escuchado y lo que falta.
+                fun bar(x0: Float, x1: Float, thick: Float, color: Color) {
+                    val w = maxOf(x1 - x0 - 2 * gap, gap)
+                    val top = (size.height - thick) / 2
+                    val round = CornerRadius(minOf(thick, w) / 2)
+                    fun draw(from: Float, to: Float, c: Color) {
+                        if (to > from) {
+                            clipRect(left = from, right = to) { drawRoundRect(c, Offset(x0 + gap, top), Size(w, thick), round) }
+                        }
+                    }
+                    draw(x0, minOf(x1, playedX), color)
+                    draw(maxOf(x0, playedX), maxOf(x1, x0 + 2 * gap), color.copy(alpha = UNPLAYED))
                 }
-                fun split(x0: Float, x1: Float, color: Color) {
-                    bar(x0, minOf(x1, playedX), color)
-                    bar(maxOf(x0, playedX), x1, color.copy(alpha = UNPLAYED))
-                }
+                val thin = 6.dp.toPx()
                 if (spans.isEmpty()) {
-                    bar(0f, playedX, voice)
-                    bar(playedX, size.width, silence)
+                    bar(0f, size.width, thin * 2, voice)
                 } else {
-                    bar(0f, size.width, silence)
+                    var from = 0f
                     for (s in spans) {
                         val x0 = size.width * s.startMs / total
-                        // Una palabra suelta en un audio largo mediría menos de un píxel.
-                        split(x0, maxOf(size.width * s.endMs / total, x0 + 1.dp.toPx()), voice)
+                        val x1 = size.width * s.endMs / total
+                        if (x0 - from > 3 * gap) bar(from, x0, thin, silence)
+                        bar(x0, x1, 20.dp.toPx(), voice)
+                        from = x1
                     }
+                    if (size.width - from > 3 * gap) bar(from, size.width, thin, silence)
+                }
+                for (m in marks) {
+                    val r = 3.5.dp.toPx()
+                    drawCircle(ink, r, Offset((size.width * m.positionMs / total).coerceIn(r, size.width - r), r))
                 }
             }
         },
     )
 }
 
-private const val UNPLAYED = 0.45f
+private const val UNPLAYED = 0.4f

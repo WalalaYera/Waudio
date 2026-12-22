@@ -4,60 +4,77 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.woicerec.app.R
 import com.woicerec.app.data.AnalysisStatus
 import com.woicerec.app.data.PhraseRow
 import com.woicerec.app.data.Recording
+import com.woicerec.app.ui.BigTitle
+import com.woicerec.app.ui.BouncyButton
+import com.woicerec.app.ui.ButtonGroup
+import com.woicerec.app.ui.ButtonText
+import com.woicerec.app.ui.CircleButton
 import com.woicerec.app.ui.DeleteDialog
+import com.woicerec.app.ui.GroupButton
+import com.woicerec.app.ui.GroupGap
 import com.woicerec.app.ui.RenameDialog
 import com.woicerec.app.ui.formatDate
 import com.woicerec.app.ui.formatDuration
+import com.woicerec.app.ui.groupShape
 
 @Composable
 fun LibraryScreen(
+    padding: PaddingValues,
     /** Abre una grabación; el segundo valor es el momento donde empezar. */
     onOpen: (Long, Long) -> Unit,
     vm: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
@@ -67,38 +84,35 @@ fun LibraryScreen(
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.import(it) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Biblioteca", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                // Falla si el teléfono no tiene un selector de archivos.
-                runCatching { picker.launch(arrayOf("audio/*", "video/*", "application/ogg")) }.onFailure {
-                    Toast.makeText(context, "No se pudo abrir el selector de archivos", Toast.LENGTH_LONG).show()
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = padding,
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
+    ) {
+        item(key = "encabezado") {
+            Column(Modifier.padding(top = 20.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BigTitle("Biblioteca", Modifier.weight(1f))
+                    CircleButton(
+                        "Importar audio o video",
+                        onClick = {
+                            // Falla si el teléfono no tiene un selector de archivos.
+                            runCatching { picker.launch(arrayOf("audio/*", "video/*", "application/ogg")) }.onFailure {
+                                Toast.makeText(context, "No se pudo abrir el selector de archivos", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        container = MaterialTheme.colorScheme.secondaryContainer,
+                        content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) { Icon(painterResource(R.drawable.ic_download), null) }
                 }
-            }) {
-                Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                Text("Importar", Modifier.padding(start = 6.dp))
-            }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = vm::setQuery,
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
-            placeholder = { Text("Buscar en títulos y transcripciones") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LibraryFilter.entries.forEach { f ->
-                FilterChip(
-                    selected = state.filter == f,
-                    onClick = { vm.setFilter(f) },
-                    label = { Text(f.label) },
+                SearchField(query, vm::setQuery)
+                ButtonGroup(
+                    LibraryFilter.entries.map { f -> GroupButton(f.label, state.filter == f, { vm.setFilter(f) }) },
                 )
             }
         }
         if (state.items.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            item(key = "vacía") {
                 Text(
                     if (state.query.isBlank() && state.filter == LibraryFilter.ALL) {
                         "Sin grabaciones.\nToca Grabar para empezar."
@@ -107,30 +121,54 @@ fun LibraryScreen(
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
                 )
             }
-        } else {
-            LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-                items(state.items, key = { it.id }) { rec ->
-                    RecordingRow(
-                        rec,
-                        match = state.matches[rec.id],
-                        onOpen = { onOpen(rec.id, state.matches[rec.id]?.startMs ?: 0L) },
-                        onFavorite = { vm.toggleFavorite(rec.id) },
-                        onRename = { vm.rename(rec.id, it) },
-                        onDelete = { vm.delete(rec.id) },
-                    )
-                    HorizontalDivider()
-                }
-            }
+        }
+        itemsIndexed(state.items, key = { _, rec -> rec.id }) { i, rec ->
+            RecordingRow(
+                rec,
+                shape = groupShape(i, state.items.size),
+                match = state.matches[rec.id],
+                onOpen = { onOpen(rec.id, state.matches[rec.id]?.startMs ?: 0L) },
+                onFavorite = { vm.toggleFavorite(rec.id) },
+                onRename = { vm.rename(rec.id, it) },
+                onDelete = { vm.delete(rec.id) },
+            )
         }
     }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val box = MaterialTheme.colorScheme.surfaceContainerHigh
+    TextField(
+        value = query,
+        onValueChange = onChange,
+        leadingIcon = { Icon(Icons.Filled.Search, null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, "Borrar la búsqueda") }
+            }
+        },
+        placeholder = { Text("Buscar en títulos y frases", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        singleLine = true,
+        shape = CircleShape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = box,
+            unfocusedContainerColor = box,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Fila compacta: título y metadatos. La flecha despliega el resumen. */
 @Composable
 private fun RecordingRow(
     rec: Recording,
+    shape: Shape,
     match: PhraseRow?,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
@@ -146,57 +184,85 @@ private fun RecordingRow(
     if (deleting) {
         DeleteDialog(rec.title, onConfirm = { onDelete(); deleting = false }, onDismiss = { deleting = false })
     }
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.weight(1f).clickable(onClick = onOpen).padding(vertical = 10.dp),
-            ) {
-                Text(rec.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    meta(rec),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (match != null) {
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, spring(dampingRatio = 0.55f, stiffness = 400f), label = "flecha")
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).clickable(onClick = onOpen).padding(start = 20.dp, top = 14.dp, bottom = 14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            rec.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (rec.favorite) {
+                            Icon(
+                                Icons.Filled.Favorite,
+                                contentDescription = "Favorita",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                            )
+                        }
+                    }
                     Text(
-                        "${formatDuration(match.startMs)} · «${match.text}»",
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
+                        meta(rec),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (match != null) {
+                        Text(
+                            "${formatDuration(match.startMs)} · «${match.text}»",
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                        .semantics { contentDescription = if (expanded) "Ocultar detalle" else "Ver detalle" },
+                ) {
+                    Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.rotate(turn))
+                }
+            }
+            AnimatedVisibility(expanded) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                    Text(
+                        rec.summary ?: "Sin resumen todavía.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ActionRow(
+                        listOf(
+                            (if (rec.favorite) "Quitar favorita" else "Favorita") to onFavorite,
+                            "Renombrar" to { renaming = true },
+                            "Borrar" to { deleting = true },
+                        ),
+                        Modifier.padding(top = 14.dp),
                     )
                 }
             }
-            IconButton(onClick = onFavorite) {
-                Icon(
-                    if (rec.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = if (rec.favorite) "Quitar de favoritas" else "Marcar favorita",
-                )
-            }
-            IconButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.semantics { contentDescription = if (expanded) "Ocultar detalle" else "Ver detalle" },
-            ) {
-                Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.rotate(if (expanded) 180f else 0f))
-            }
         }
-        AnimatedVisibility(expanded) {
-            Column(Modifier.padding(bottom = 4.dp)) {
-                Text(
-                    rec.summary ?: "Sin resumen todavía.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { renaming = true }) {
-                        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                        Text("Renombrar", Modifier.padding(start = 6.dp))
-                    }
-                    TextButton(onClick = { deleting = true }) {
-                        Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                        Text("Borrar", Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.error)
-                    }
-                }
+    }
+}
+
+/** Acciones de la fila desplegada, como un grupo de botones unidos. */
+@Composable
+private fun ActionRow(actions: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+        actions.forEachIndexed { i, (label, run) ->
+            val start = if (i == 0) 24.dp else 10.dp
+            val end = if (i == actions.lastIndex) 24.dp else 10.dp
+            BouncyButton(run, Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(start, end, end, start)) {
+                ButtonText(label)
             }
         }
     }

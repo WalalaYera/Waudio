@@ -13,6 +13,10 @@ class RecorderViewModel(private val app: WoiceRecApp) : ViewModel() {
     private val session = app.container.session
     val ui = session.ui
     val saved = session.saved
+    val settings = app.container.settings.settings
+
+    /** Si se oye voz ahora; ver [com.woicerec.app.audio.VoiceMonitor]. */
+    fun voice() = app.container.voiceMonitor.voice()
 
     fun start() {
         // Android la rechaza si la app dejó de estar visible justo al tocar el botón.

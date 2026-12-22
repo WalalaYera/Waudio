@@ -1,11 +1,14 @@
 package com.woicerec.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +18,7 @@ import androidx.core.content.IntentCompat
 import com.woicerec.app.ui.onboarding.OnboardingScreen
 import com.woicerec.app.ui.WoiceRecNavHost
 import com.woicerec.app.ui.theme.WoiceRecTheme
+import com.woicerec.app.ui.theme.isDark
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +34,17 @@ class MainActivity : ComponentActivity() {
             // null hasta leer los ajustes: así no aparece el tutorial un instante a quien ya lo vio.
             val settings by settingsFlow.collectAsStateWithLifecycle(null)
             val s = settings ?: return@setContent
-            WoiceRecTheme(s.theme) {
+            val dark = isDark(s.theme)
+            // Los íconos de las barras del sistema siguen el tema de la app, no el del teléfono.
+            LaunchedEffect(dark) {
+                val style = if (dark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            WoiceRecTheme(s) {
                 Surface(Modifier.fillMaxSize()) {
                     if (s.onboardingDone) WoiceRecNavHost() else OnboardingScreen()
                 }
