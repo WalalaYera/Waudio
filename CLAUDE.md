@@ -39,7 +39,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Lista compacta: título, fecha y duración | ✅ | Sin etiquetas de colores (decisión del usuario) |
-| Flechita que despliega el resumen | ✅ | |
+| Flechita que despliega el resumen | ✅ | Son las primeras 140 letras de la transcripción, sin modelo |
 | Búsqueda por título | ✅ | Sin distinguir tildes |
 | Importar audio o video: botón Importar y menú Compartir de otras apps | ✅ | `audio/AudioImporter.kt`; los videos se guardan completos |
 | Favoritas (marcar y filtrar) | ✅ | |
@@ -65,7 +65,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Exportar archivo TXT, Markdown o SRT: compartir o guardar | ✅ | `export/TranscriptExport.kt`; tiempos opcionales en TXT y Markdown |
 | Editar el texto de una burbuja | ✅ | Mantener presionada; volver a transcribir avisa que se pierden los cambios |
 | "Reducir ruido" (apagado → suave → fuerte) | ✅ | Se puede cambiar mientras suena; avisa si el teléfono no alcanza |
-| Pestaña Resumen | ⬜ | Estaba en la maqueta; necesita un modelo de lenguaje |
+| ~~Pestaña Resumen~~ | ❌ | Descartada por ahora (decisión del usuario). Investigación archivada en `docs/ideas/resumen.md` |
 
 ### Transcripción y análisis
 

@@ -50,7 +50,7 @@ class RecordingRepository(private val dao: RecordingDao) {
         dao.update(r.copy(status = AnalysisStatus.DONE, progress = 100, summary = summarize(segments)))
     }
 
-    /** Resumen provisional: primeras palabras. Pendiente: modelo de lenguaje pequeño. */
+    /** Vista previa para la biblioteca: el comienzo de la transcripción. */
     private fun summarize(segments: List<Segment>): String? =
         segments.filter { it.kind == SegmentKind.SPEECH }
             .joinToString(" ") { it.text }
