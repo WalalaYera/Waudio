@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import com.woicerec.app.audio.AudioImporter
+import com.woicerec.app.audio.AudioPlayer
 import com.woicerec.app.audio.AudioRecorder
 import com.woicerec.app.audio.RecordingSession
 import com.woicerec.app.data.AppDatabase
@@ -15,6 +16,7 @@ import com.woicerec.app.ml.AnalysisPipeline
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.SherpaTranscriber
 import com.woicerec.app.ml.SileroVad
+import com.woicerec.app.ml.SherpaNoiseSuppressor
 import com.woicerec.app.ml.StubModels
 import com.woicerec.app.ui.formatDate
 import java.io.File
@@ -100,5 +102,5 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
-    val noiseSuppressor = StubModels.noiseSuppressor
+    fun audioPlayer() = AudioPlayer(context) { SherpaNoiseSuppressor(context.assets, it) }
 }

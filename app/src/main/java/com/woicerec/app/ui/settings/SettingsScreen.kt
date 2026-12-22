@@ -99,16 +99,19 @@ fun SettingsScreen() {
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
 
         Section("Supresión de ruido")
-        Choice("Modelo", NoiseModel.entries, s.noiseModel, { it.label }) { v -> set { it.copy(noiseModel = v) } }
-        Choice("Intensidad al reproducir", NoiseLevel.entries, s.noiseLevel, { it.label }) { v ->
+        Choice("Modelo de supresión", NoiseModel.entries, s.noiseModel, { it.label }) { v -> set { it.copy(noiseModel = v) } }
+        Choice("Intensidad", NoiseLevel.entries, s.noiseLevel, { it.label }) { v ->
             set { it.copy(noiseLevel = v) }
         }
-        Toggle("Aplicar también al grabar", s.noiseOnRecord, "Modifica el archivo original") { v ->
-            set { it.copy(noiseOnRecord = v) }
-        }
-        Toggle("Usar audio limpio para transcribir", s.noiseForAsr, "Puede empeorar la transcripción") { v ->
-            set { it.copy(noiseForAsr = v) }
-        }
+        Text(
+            if (s.noiseModel == NoiseModel.FAST) {
+                "Funciona en casi cualquier teléfono."
+            } else {
+                "Quita más ruido, pero usa más del doble de procesador."
+            } + " Se aplica al reproducir y no cambia el archivo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Section("Ayuda")
         TextButton(onClick = { set { it.copy(onboardingDone = false) } }) { Text("Ver el tutorial de nuevo") }

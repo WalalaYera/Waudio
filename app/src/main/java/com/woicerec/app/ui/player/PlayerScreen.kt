@@ -435,9 +435,18 @@ private fun Controls(
         }
         if (noiseLevel != NoiseLevel.OFF) {
             Text(
-                "${noiseModel.label} en el teléfono · el archivo original no cambia",
+                when (ui.noiseWarning) {
+                    NoiseWarning.FAILED -> "No se pudo cargar el supresor de ruido."
+                    NoiseWarning.TOO_SLOW ->
+                        if (noiseModel == NoiseModel.QUALITY) {
+                            "El audio puede cortarse. En Ajustes, elige el modelo Rápido."
+                        } else {
+                            "El audio puede cortarse: baja la velocidad o apaga la reducción de ruido."
+                        }
+                    null -> "Modelo ${noiseModel.label} · el archivo original no cambia"
+                },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (ui.noiseWarning == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
         }
 
@@ -461,7 +470,6 @@ private fun Controls(
 
 val NoiseModel.label: String
     get() = when (this) {
-        NoiseModel.RNNOISE -> "RNNoise"
-        NoiseModel.DEEPFILTERNET -> "DeepFilterNet3"
-        NoiseModel.ANDROID_BUILTIN -> "Filtro de Android"
+        NoiseModel.FAST -> "Rápido"
+        NoiseModel.QUALITY -> "Mayor calidad"
     }

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.woicerec.app.audio.AudioPlayer
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.RecordingWithSegments
@@ -39,11 +38,15 @@ data class PlaybackUi(
     val speed: Float = 1f,
     /** Saltar los tramos sin voz al reproducir. */
     val voiceOnly: Boolean = false,
+    /** Problema al reducir ruido, para mostrarlo en pantalla. */
+    val noiseWarning: NoiseWarning? = null,
 )
+
+enum class NoiseWarning { FAILED, TOO_SLOW }
 
 class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long) : ViewModel() {
     private val c = app.container
-    private val player = AudioPlayer()
+    private val player = c.audioPlayer()
     private var ticker: Job? = null
 
     val recording: StateFlow<RecordingWithSegments?> =
@@ -64,12 +67,15 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
     init {
         viewModelScope.launch {
             val rec = recording.filterNotNull().first()
-            // Un archivo dañado no debe cerrar la app: el reproductor queda en cero.
-            if (runCatching { player.load(rec.recording.filePath) }.isFailure) player.release()
-            player.setOnCompletion { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) } }
-            _ui.update { it.copy(durationMs = player.durationMs) }
+            _ui.update { it.copy(durationMs = rec.recording.durationMs) }
+            player.load(
+                rec.recording.filePath,
+                onReady = { duration -> _ui.update { it.copy(durationMs = duration) } },
+                onStopped = { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) } },
+            )
             if (startMs > 0) seekTo(startMs)
         }
+        viewModelScope.launch { settings.collect { player.setNoise(it.noiseLevel, it.noiseModel) } }
     }
 
     fun togglePlay() {
@@ -133,7 +139,6 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
             val levels = NoiseLevel.entries
             it.copy(noiseLevel = levels[(it.noiseLevel.ordinal + 1) % levels.size])
         }
-        // Pendiente: conectar c.noiseSuppressor a la cadena de audio (ver AudioPlayer).
     }
 
     private fun startTicker() {
@@ -142,10 +147,17 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
             while (isActive) {
                 var pos = player.positionMs
                 if (_ui.value.voiceOnly) pos = skipNonSpeech(pos)
-                _ui.update { it.copy(positionMs = pos) }
+                _ui.update { it.copy(positionMs = pos, noiseWarning = noiseWarning(it.speed)) }
                 delay(100)
             }
         }
+    }
+
+    private fun noiseWarning(speed: Float): NoiseWarning? = when {
+        settings.value.noiseLevel == NoiseLevel.OFF -> null
+        player.noiseFailed -> NoiseWarning.FAILED
+        player.noiseLoad * speed > MAX_NOISE_LOAD -> NoiseWarning.TOO_SLOW
+        else -> null
     }
 
     /** Si la posición cae en un tramo sin voz, salta al siguiente tramo con voz. */
@@ -165,6 +177,8 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
     }
 
     companion object {
+        /** Sobre esto el audio empieza a cortarse, porque decodificar también toma tiempo. */
+        const val MAX_NOISE_LOAD = 0.85f
         val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
         fun factory(id: Long, startMs: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer { PlayerViewModel(app(), id, startMs) }

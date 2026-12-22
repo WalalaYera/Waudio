@@ -13,10 +13,16 @@ import kotlinx.coroutines.flow.map
 enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class AudioQuality { LOW, STANDARD, HIGH }
-enum class NoiseLevel { OFF, LIGHT, STRONG }
 
-/** Modelo de supresión de ruido. Ver la matriz de selección del estado del arte. */
-enum class NoiseModel { RNNOISE, DEEPFILTERNET, ANDROID_BUILTIN }
+/** [strength]: parte del ruido que se quita. "Suave" lo baja unos 10 dB y conserva algo del ambiente. */
+enum class NoiseLevel(val strength: Float) { OFF(0f), LIGHT(0.7f), STRONG(1f) }
+
+/**
+ * Modelo de supresión de ruido: GTCRN (FAST) o DPDFNet2 (QUALITY). Medido en PC con voces
+ * en español y seis ruidos: mejoran la relación señal a ruido en 10 y 13 dB, y DPDFNet2
+ * tarda algo más del doble.
+ */
+enum class NoiseModel { FAST, QUALITY }
 
 /**
  * Modelo de transcripción. Medido en PC con 100 frases en español: Parakeet v3
@@ -36,12 +42,8 @@ data class AppSettings(
     val soundTags: Boolean = true,
     /** Ya vio el tutorial de inicio. */
     val onboardingDone: Boolean = false,
-    val noiseModel: NoiseModel = NoiseModel.RNNOISE,
+    val noiseModel: NoiseModel = NoiseModel.FAST,
     val noiseLevel: NoiseLevel = NoiseLevel.OFF,
-    /** Aplicar supresión también al grabar (modifica el archivo original). */
-    val noiseOnRecord: Boolean = false,
-    /** Usar el audio limpio para transcribir. Activar solo tras medir el WER. */
-    val noiseForAsr: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -60,8 +62,6 @@ class SettingsRepository(private val context: Context) {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val noiseModel = stringPreferencesKey("noise_model")
         val noiseLevel = stringPreferencesKey("noise_level")
-        val noiseOnRecord = booleanPreferencesKey("noise_on_record")
-        val noiseForAsr = booleanPreferencesKey("noise_for_asr")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -80,8 +80,6 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.onboardingDone] = s.onboardingDone
             prefs[Keys.noiseModel] = s.noiseModel.name
             prefs[Keys.noiseLevel] = s.noiseLevel.name
-            prefs[Keys.noiseOnRecord] = s.noiseOnRecord
-            prefs[Keys.noiseForAsr] = s.noiseForAsr
         }
     }
 
@@ -99,8 +97,6 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
             noiseModel = enumOr(this[Keys.noiseModel], d.noiseModel),
             noiseLevel = enumOr(this[Keys.noiseLevel], d.noiseLevel),
-            noiseOnRecord = this[Keys.noiseOnRecord] ?: d.noiseOnRecord,
-            noiseForAsr = this[Keys.noiseForAsr] ?: d.noiseForAsr,
         )
     }
 

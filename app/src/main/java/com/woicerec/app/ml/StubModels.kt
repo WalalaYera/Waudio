@@ -10,10 +10,4 @@ object StubModels {
     val soundTagger = object : SoundTagger {
         override suspend fun tag(pcm: FloatArray): List<SoundTag> = emptyList()
     }
-
-    /** No hace nada: deja el audio igual. */
-    val noiseSuppressor = object : NoiseSuppressor {
-        override val frameSize: Int = 480
-        override fun process(frame: FloatArray, strength: Float) = Unit
-    }
 }

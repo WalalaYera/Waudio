@@ -64,7 +64,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Copiar y compartir como texto, toda la transcripción o una frase | ✅ | Menú ⋮; en una frase, mantener presionada la burbuja |
 | Exportar archivo TXT, Markdown o SRT: compartir o guardar | ✅ | `export/TranscriptExport.kt`; tiempos opcionales en TXT y Markdown |
 | Editar el texto de una burbuja | ✅ | Mantener presionada; volver a transcribir avisa que se pierden los cambios |
-| "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
+| "Reducir ruido" (apagado → suave → fuerte) | ✅ | Se puede cambiar mientras suena; avisa si el teléfono no alcanza |
 | Pestaña Resumen | ⬜ | Estaba en la maqueta; necesita un modelo de lenguaje |
 
 ### Transcripción y análisis
@@ -99,11 +99,13 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 
 | Función | Estado | Notas |
 |---|---|---|
-| Ajustes: modelo, intensidad, aplicar al grabar, usar para transcribir | 🟡 | Se guardan, pero no hacen nada todavía |
-| RNNoise al reproducir, sin modificar el archivo | ⬜ | Requiere pasar de MediaPlayer a PCM + AudioTrack o Media3 |
-| DeepFilterNet3 como modo de alta calidad | ⬜ | |
-| Aplicar al grabar (opcional, modifica el archivo) | ⬜ | |
-| Usar audio limpio para transcribir | ⬜ | Solo después de medir que no empeora el WER |
+| Ajustes: modelo e intensidad | ✅ | |
+| Reducir ruido al reproducir, sin modificar el archivo | ✅ | `audio/NoiseReducer.kt` y `NoiseAudioProcessor.kt` sobre Media3 |
+| Modelo Rápido: GTCRN | ✅ | En assets, 0,5 MB. En PC, +10 dB de relación señal a ruido con seis ruidos reales; 7 s de cálculo por minuto de audio |
+| Modelo Mayor calidad: DPDFNet2 | ✅ | En assets, 10 MB. +13 dB; 17 s por minuto. Falta medir si los teléfonos alcanzan |
+| ~~RNNoise y DeepFilterNet3~~ | ❌ | Reemplazados: sherpa-onnx ya trae GTCRN y DPDFNet2, sin compilar código nativo |
+| Aplicar al grabar (modifica el archivo) | ⬜ | Se quitó el interruptor, que no hacía nada. Baja prioridad: al reproducir se logra lo mismo sin perder el original |
+| ~~Usar audio limpio para transcribir~~ | ❌ | Medido en PC con ruido fuerte (0 dB): empeora. Parakeet pasa de 5,7 % a 12,8 % de palabras erradas con DPDFNet2 y a 17,9 % con GTCRN (20 frases) |
 
 Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos, porque borraría justo lo que se quiere describir.
 
@@ -130,7 +132,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda y remuestreo).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo y reducción de ruido).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

@@ -36,8 +36,8 @@ android {
         applicationId = "com.woicerec.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "0.10.0"
     }
 
     buildTypes {
@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.media3.exoplayer)
     implementation(files(sherpaAar))
 
     debugImplementation(libs.androidx.ui.tooling)

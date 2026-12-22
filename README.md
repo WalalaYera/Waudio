@@ -7,7 +7,7 @@ Grabadora de voz para Android que transcribe en el teléfono, describe los sonid
 
 ## Estado
 
-Graba (también con la pantalla apagada), importa audios de otras apps, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se puede elegir Parakeet v3 (672 MB), más preciso en español. La transcripción se puede copiar, compartir o exportar como TXT, Markdown o SRT. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
+Graba (también con la pantalla apagada), importa audios de otras apps, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se puede elegir Parakeet v3 (672 MB), más preciso en español. La transcripción se puede copiar, compartir o exportar como TXT, Markdown o SRT. Al reproducir se puede reducir el ruido con GTCRN o DPDFNet2, sin modificar el archivo. Las etiquetas de sonido todavía no están integradas.
 
 ## Stack
 
@@ -22,7 +22,7 @@ Graba (también con la pantalla apagada), importa audios de otras apps, guarda e
 ```
 app/src/main/java/com/woicerec/app/
 ├── AppContainer.kt          Dependencias. Aquí se cambian los modelos de prueba por los reales.
-├── audio/                   RecordingSession y RecordingService (grabación), AudioImporter, AudioPlayer
+├── audio/                   RecordingSession y RecordingService (grabación), AudioImporter, AudioPlayer (Media3), NoiseReducer
 ├── data/                    Room (Recording, Segment), SettingsRepository
 ├── export/                  Transcripción a TXT, Markdown y SRT; copiar, compartir y guardar
 ├── ml/
@@ -50,7 +50,7 @@ Genera un APK por arquitectura en `app/build/outputs/apk/release/`. En el teléf
 
 1. Medir velocidad y calidad de Whisper-small en teléfonos reales; si es lento, probar Whisper-base o Parakeet.
 2. Integrar CED-tiny o YAMNet para etiquetar sonidos.
-3. Supresión de ruido al reproducir con RNNoise: pasar de MediaPlayer a decodificar a PCM y reproducir con AudioTrack o Media3.
+3. Medir la reducción de ruido en teléfonos reales.
 4. Descargar los modelos bajo demanda (no van en el APK).
 5. Mover el análisis a WorkManager.
 6. Transcripción en vivo mientras se graba (AudioRecord a 16 kHz y ASR en streaming).

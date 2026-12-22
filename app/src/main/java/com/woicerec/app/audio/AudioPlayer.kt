@@ -1,48 +1,113 @@
 package com.woicerec.app.audio
 
-import android.media.MediaPlayer
-import android.media.PlaybackParams
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
+import com.woicerec.app.data.NoiseLevel
+import com.woicerec.app.data.NoiseModel
+import com.woicerec.app.ml.NoiseSuppressor
+import java.io.File
 
 /**
- * Reproductor simple sobre MediaPlayer.
- *
- * Pendiente: la supresión de ruido al reproducir necesita decodificar a PCM y
- * pasar los cuadros por [com.woicerec.app.ml.NoiseSuppressor] (AudioTrack o
- * un AudioProcessor de Media3/ExoPlayer). MediaPlayer no permite procesar el audio.
+ * Reproductor sobre Media3, que permite pasar el audio por [NoiseAudioProcessor] sin
+ * modificar el archivo. Usar solo desde el hilo principal.
  */
-class AudioPlayer {
+@OptIn(UnstableApi::class)
+class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppressor) {
 
-    private var player: MediaPlayer? = null
+    private val noise = NoiseAudioProcessor(createSuppressor)
+    private var onReady: (Long) -> Unit = {}
+    private var onStopped: () -> Unit = {}
+    private var player: ExoPlayer? = build(context)
 
-    fun load(path: String) {
-        release()
-        player = MediaPlayer().apply {
-            setDataSource(path)
+    private fun build(context: Context): ExoPlayer {
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(noise)).build()
+        }
+        // Sin esto, en algunos MP3 y AMR importados no se podría saltar a una frase.
+        val extractors = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
+        val sources = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context), extractors)
+        return ExoPlayer.Builder(context, renderers, sources).build().apply {
+            // De un video importado solo se usa el audio.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                .build()
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    when (state) {
+                        Player.STATE_READY -> if (duration != C.TIME_UNSET) onReady(duration)
+                        Player.STATE_ENDED -> {
+                            pause()
+                            seekTo(0)
+                            onStopped()
+                        }
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    Log.e("AudioPlayer", "Falló la reproducción", error)
+                    pause()
+                    onStopped()
+                }
+            })
+        }
+    }
+
+    /** [onReady] entrega la duración; [onStopped] avisa que terminó o que el archivo falló. */
+    fun load(path: String, onReady: (Long) -> Unit, onStopped: () -> Unit) {
+        this.onReady = onReady
+        this.onStopped = onStopped
+        player?.run {
+            setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
             prepare()
         }
     }
 
-    val durationMs: Long get() = player?.duration?.toLong() ?: 0L
-    val positionMs: Long get() = player?.currentPosition?.toLong() ?: 0L
-    val isPlaying: Boolean get() = player?.isPlaying == true
+    val positionMs: Long get() = player?.currentPosition ?: 0L
+    val isPlaying: Boolean get() = player?.playWhenReady == true
 
-    fun play() = player?.start()
-
-    fun pause() = player?.pause()
-
-    fun seekTo(ms: Long) = player?.seekTo(ms.toInt())
-
-    fun setSpeed(speed: Float) {
+    fun play() {
         val p = player ?: return
-        val wasPlaying = p.isPlaying
-        p.playbackParams = PlaybackParams().setSpeed(speed)
-        // Cambiar la velocidad arranca la reproducción; respetar el estado previo.
-        if (!wasPlaying) p.pause()
+        // Después de un error hay que preparar de nuevo.
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        p.play()
     }
 
-    fun setOnCompletion(block: () -> Unit) {
-        player?.setOnCompletionListener { block() }
+    fun pause() { player?.pause() }
+
+    fun seekTo(ms: Long) { player?.seekTo(ms) }
+
+    fun setSpeed(speed: Float) { player?.setPlaybackSpeed(speed) }
+
+    /** Se puede cambiar mientras suena: se nota en menos de un segundo. */
+    fun setNoise(level: NoiseLevel, model: NoiseModel) {
+        noise.model = model
+        noise.strength = level.strength
     }
+
+    /** Fracción del tiempo real que usa el supresor. Con velocidad 2× el límite baja a la mitad. */
+    val noiseLoad: Float get() = noise.load
+    val noiseFailed: Boolean get() = noise.failed
 
     fun release() {
         player?.release()

@@ -42,16 +42,19 @@ interface SoundTagger {
 }
 
 /**
- * Supresor de ruido por cuadros. Implementación prevista: RNNoise (rápido) o
- * DeepFilterNet3 (calidad). Se aplica al reproducir y no modifica el archivo.
- * Nunca se aplica antes del [SoundTagger], porque borraría lo que se quiere describir.
+ * Supresor de ruido por partes, para usar al reproducir sin modificar el archivo.
+ * Implementación: [SherpaNoiseSuppressor]. Nunca se aplica antes del [SoundTagger],
+ * porque borraría lo que se quiere describir.
  */
 interface NoiseSuppressor {
-    /** Tamaño de cuadro que espera el modelo, en muestras. */
-    val frameSize: Int
+    /** Muestras que la salida va atrasada respecto de la entrada. */
+    val delay: Int
 
-    /** Procesa un cuadro en el lugar. [strength] va de 0 (nada) a 1 (máximo). */
-    fun process(frame: FloatArray, strength: Float)
+    /** Recibe PCM a 16 kHz y devuelve lo que ya esté limpio, que puede ser menos de lo recibido. */
+    fun process(pcm: FloatArray): FloatArray
+
+    /** Olvida el audio anterior, por ejemplo al saltar a otro momento. */
+    fun reset()
 
     fun release() {}
 }
