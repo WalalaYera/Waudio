@@ -7,6 +7,12 @@
     <!-- Para avisar si se va a descargar un modelo grande con datos móviles. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Para seguir grabando con la pantalla apagada o con otra app abierta. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:name=".WoiceRecApp"
         android:allowBackup="true"
@@ -24,7 +30,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Recibir audios y videos desde el menú Compartir de otras apps. -->
+            <intent-filter android:label="Transcribir con WoiceRec">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
         </activity>
+        <service
+            android:name=".audio.RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <!-- Entrega los archivos exportados a la app con la que se comparten. -->
         <provider
             android:name="androidx.core.content.FileProvider"

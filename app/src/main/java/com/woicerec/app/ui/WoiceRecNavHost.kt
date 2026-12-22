@@ -29,8 +29,8 @@ private object Routes {
     const val LIBRARY = "library"
     const val RECORDER = "recorder"
     const val SETTINGS = "settings"
-    const val PLAYER = "player/{id}"
-    fun player(id: Long) = "player/$id"
+    const val PLAYER = "player/{id}?at={at}"
+    fun player(id: Long, atMs: Long) = "player/$id?at=$atMs"
 }
 
 private data class Tab(val route: String, val label: String, val icon: @Composable () -> Unit)
@@ -72,7 +72,7 @@ fun WoiceRecNavHost() {
     ) { padding ->
         NavHost(nav, startDestination = Routes.LIBRARY, modifier = Modifier.padding(padding)) {
             composable(Routes.LIBRARY) {
-                LibraryScreen(onOpen = { nav.navigate(Routes.player(it)) })
+                LibraryScreen(onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) })
             }
             composable(Routes.RECORDER) {
                 RecorderScreen(onSaved = {
@@ -85,10 +85,14 @@ fun WoiceRecNavHost() {
             composable(Routes.SETTINGS) { SettingsScreen() }
             composable(
                 Routes.PLAYER,
-                arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("at") { type = NavType.LongType; defaultValue = 0L },
+                ),
             ) {
                 PlayerScreen(
                     recordingId = it.arguments!!.getLong("id"),
+                    startMs = it.arguments!!.getLong("at"),
                     onBack = { nav.popBackStack() },
                 )
             }

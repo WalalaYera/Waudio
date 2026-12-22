@@ -34,6 +34,18 @@ interface RecordingDao {
     @Insert
     suspend fun insertSegments(segments: List<Segment>)
 
+    @Insert
+    suspend fun insertMarks(marks: List<Mark>)
+
+    @Query("UPDATE segments SET text = :text, edited = 1 WHERE id = :id")
+    suspend fun updateText(id: Long, text: String)
+
+    @Query("SELECT * FROM segments WHERE recordingId = :recordingId ORDER BY startMs")
+    suspend fun segments(recordingId: Long): List<Segment>
+
+    @Query("SELECT recordingId, startMs, text FROM segments WHERE kind = 'SPEECH' ORDER BY recordingId, startMs")
+    fun observePhrases(): Flow<List<PhraseRow>>
+
     @Query("DELETE FROM segments WHERE recordingId = :recordingId")
     suspend fun deleteSegments(recordingId: Long)
 

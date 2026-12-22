@@ -28,6 +28,33 @@ fun RenameDialog(current: String, onConfirm: (String) -> Unit, onDismiss: () -> 
     )
 }
 
+/** Diálogo para corregir el texto de una frase. */
+@Composable
+fun EditPhraseDialog(current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Editar frase") },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, maxLines = 8) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Volver a transcribir reemplaza todo el texto, incluidas las correcciones a mano. */
+@Composable
+fun RetranscribeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("¿Volver a transcribir?") },
+        text = { Text("Corregiste frases a mano en esta grabación. Esos cambios se perderán.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Volver a transcribir") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
 /** Confirmación antes de borrar: el audio y su transcripción no se pueden recuperar. */
 @Composable
 fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {

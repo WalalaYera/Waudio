@@ -1,91 +1,97 @@
 package com.woicerec.app.ml
 
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Decodifica un archivo (M4A/AAC u otro soportado) a PCM float mono 16 kHz,
- * el formato que esperan los modelos.
+ * Decodifica un archivo (M4A/AAC u otro soportado) a PCM mono 16 kHz, el formato
+ * que esperan los modelos. Escribe a disco a medida que decodifica, ver [PcmFile].
  */
 object AudioDecoder {
 
-    fun decodeToMono16k(path: String): FloatArray {
-        val extractor = MediaExtractor().apply { setDataSource(path) }
-        val track = (0 until extractor.trackCount).first {
-            extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-        }
-        extractor.selectTrack(track)
-        val format = extractor.getTrackFormat(track)
-        val mime = format.getString(MediaFormat.KEY_MIME)!!
-        val srcRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    fun decodeToMono16k(path: String, target: File) {
+        val extractor = MediaExtractor()
+        var codec: MediaCodec? = null
+        var writer: PcmWriter? = null
+        try {
+            extractor.setDataSource(path)
+            val track = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IOException("El archivo no tiene audio")
+            extractor.selectTrack(track)
+            val format = extractor.getTrackFormat(track)
+            var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var encoding = AudioFormat.ENCODING_PCM_16BIT
 
-        val codec = MediaCodec.createDecoderByType(mime)
-        codec.configure(format, null, null, 0)
-        codec.start()
+            val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            codec = c
+            c.configure(format, null, null, 0)
+            c.start()
 
-        val mono = FloatList()
-        val info = MediaCodec.BufferInfo()
-        var inputDone = false
-        var outputDone = false
-        while (!outputDone) {
-            if (!inputDone) {
-                val inIdx = codec.dequeueInputBuffer(10_000)
-                if (inIdx >= 0) {
-                    val buf = codec.getInputBuffer(inIdx)!!
-                    val size = extractor.readSampleData(buf, 0)
-                    if (size < 0) {
-                        codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
-                    } else {
-                        codec.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
-                        extractor.advance()
+            val info = MediaCodec.BufferInfo()
+            var inputDone = false
+            var outputDone = false
+            while (!outputDone) {
+                if (!inputDone) {
+                    val inIdx = c.dequeueInputBuffer(10_000)
+                    if (inIdx >= 0) {
+                        val size = extractor.readSampleData(c.getInputBuffer(inIdx)!!, 0)
+                        if (size < 0) {
+                            c.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            c.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
                     }
                 }
-            }
-            val outIdx = codec.dequeueOutputBuffer(info, 10_000)
-            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                channels = codec.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            } else if (outIdx >= 0) {
-                val out = codec.getOutputBuffer(outIdx)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                while (out.remaining() >= channels) {
-                    var sum = 0f
-                    repeat(channels) { sum += out.get() / 32768f }
-                    mono.add(sum / channels)
+                val outIdx = c.dequeueOutputBuffer(info, 10_000)
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    // Puede diferir del archivo: HE-AAC, por ejemplo, sale al doble de frecuencia.
+                    val f = c.outputFormat
+                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) encoding = f.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                } else if (outIdx >= 0) {
+                    val w = writer ?: PcmWriter(target, rate).also { writer = it }
+                    mixDown(c.getOutputBuffer(outIdx)!!.order(ByteOrder.LITTLE_ENDIAN), channels, encoding, w)
+                    c.releaseOutputBuffer(outIdx, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                 }
-                codec.releaseOutputBuffer(outIdx, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
             }
-        }
-        codec.stop()
-        codec.release()
-        extractor.release()
-        return resampleLinear(mono.toArray(), srcRate, SAMPLE_RATE)
-    }
-
-    /** Remuestreo lineal. Suficiente para ASR; cambiar por uno con filtro si baja la precisión. */
-    private fun resampleLinear(src: FloatArray, from: Int, to: Int): FloatArray {
-        if (from == to || src.isEmpty()) return src
-        val outLen = (src.size.toLong() * to / from).toInt()
-        val ratio = from.toDouble() / to
-        return FloatArray(outLen) { i ->
-            val pos = i * ratio
-            val i0 = pos.toInt().coerceAtMost(src.lastIndex)
-            val i1 = (i0 + 1).coerceAtMost(src.lastIndex)
-            val frac = (pos - i0).toFloat()
-            src[i0] * (1 - frac) + src[i1] * frac
+        } finally {
+            writer?.close()
+            codec?.release()
+            extractor.release()
         }
     }
 
-    private class FloatList {
-        private var data = FloatArray(1 shl 16)
-        private var size = 0
-        fun add(v: Float) {
-            if (size == data.size) data = data.copyOf(size * 2)
-            data[size++] = v
+    private fun mixDown(buf: ByteBuffer, channels: Int, encoding: Int, out: PcmWriter) {
+        when (encoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> {
+                val s = buf.asShortBuffer()
+                while (s.remaining() >= channels) {
+                    var sum = 0f
+                    repeat(channels) { sum += s.get() / 32768f }
+                    out.add(sum / channels)
+                }
+            }
+            AudioFormat.ENCODING_PCM_FLOAT -> {
+                val f = buf.asFloatBuffer()
+                while (f.remaining() >= channels) {
+                    var sum = 0f
+                    repeat(channels) { sum += f.get() }
+                    out.add(sum / channels)
+                }
+            }
+            else -> throw IOException("Formato PCM no admitido: $encoding")
         }
-        fun toArray(): FloatArray = data.copyOf(size)
     }
 }

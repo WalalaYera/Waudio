@@ -7,7 +7,7 @@ Grabadora de voz para Android que transcribe en el teléfono, describe los sonid
 
 ## Estado
 
-Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se puede elegir Parakeet v3 (672 MB), más preciso en español. La transcripción se puede copiar, compartir o exportar como TXT, Markdown o SRT. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
+Graba (también con la pantalla apagada), importa audios de otras apps, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisper-small (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo de Whisper (375 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se puede elegir Parakeet v3 (672 MB), más preciso en español. La transcripción se puede copiar, compartir o exportar como TXT, Markdown o SRT. Las etiquetas de sonido y la supresión de ruido todavía no están integradas.
 
 ## Stack
 
@@ -22,7 +22,7 @@ Graba, guarda en la biblioteca, reproduce y transcribe en el teléfono con Whisp
 ```
 app/src/main/java/com/woicerec/app/
 ├── AppContainer.kt          Dependencias. Aquí se cambian los modelos de prueba por los reales.
-├── audio/                   AudioRecorder, AudioPlayer
+├── audio/                   RecordingSession y RecordingService (grabación), AudioImporter, AudioPlayer
 ├── data/                    Room (Recording, Segment), SettingsRepository
 ├── export/                  Transcripción a TXT, Markdown y SRT; copiar, compartir y guardar
 ├── ml/
@@ -53,5 +53,4 @@ Genera un APK por arquitectura en `app/build/outputs/apk/release/`. En el teléf
 3. Supresión de ruido al reproducir con RNNoise: pasar de MediaPlayer a decodificar a PCM y reproducir con AudioTrack o Media3.
 4. Descargar los modelos bajo demanda (no van en el APK).
 5. Mover el análisis a WorkManager.
-6. Búsqueda dentro de las transcripciones (tabla FTS de Room).
-7. Transcripción en vivo mientras se graba (AudioRecord a 16 kHz y ASR en streaming).
+6. Transcripción en vivo mientras se graba (AudioRecord a 16 kHz y ASR en streaming).

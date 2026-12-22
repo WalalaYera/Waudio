@@ -28,8 +28,8 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Pausar y reanudar | ✅ | |
 | Cronómetro y onda en vivo | ✅ | |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
-| Marcas durante la grabación | ⬜ | Estaba en la maqueta |
-| Grabar con la pantalla apagada | ⬜ | Falta un servicio en primer plano de micrófono |
+| Marcas durante la grabación | ✅ | Botón de bandera y notificación; en el reproductor, tocar una marca salta ahí |
+| Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener |
 | Aviso "voz detectada / sonido sin voz" | ⬜ | |
 | Transcripción en vivo mientras se graba | ⬜ | Baja prioridad: el usuario no la considera necesaria |
 | Formato de grabación elegible (WAV, etc.) | ⬜ | Estaba en la maqueta |
@@ -40,10 +40,11 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 |---|---|---|
 | Lista compacta: título, fecha y duración | ✅ | Sin etiquetas de colores (decisión del usuario) |
 | Flechita que despliega el resumen | ✅ | |
-| Búsqueda por título y resumen | ✅ | |
+| Búsqueda por título | ✅ | Sin distinguir tildes |
+| Importar audio o video: botón Importar y menú Compartir de otras apps | ✅ | `audio/AudioImporter.kt`; los videos se guardan completos |
 | Favoritas (marcar y filtrar) | ✅ | |
 | Estado "procesando X%", "sin transcribir", "error" como texto | ✅ | |
-| Búsqueda dentro de las transcripciones | ⬜ | Tabla FTS de Room |
+| Búsqueda dentro de las transcripciones | ✅ | `data/TextSearch.kt`; muestra la frase y al abrir salta a ella |
 | Filtros "con voz" / "con sonidos" | ⬜ | Estaban en la maqueta |
 | Barra de voz y sonidos al desplegar una fila | ⬜ | Estaba en la maqueta |
 | Borrar y renombrar grabaciones | ✅ | En la fila desplegada de la biblioteca y en el menú ⋮ del reproductor; borrar pide confirmación |
@@ -62,8 +63,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Menú ⋮ con Renombrar y Borrar | ✅ | |
 | Copiar y compartir como texto, toda la transcripción o una frase | ✅ | Menú ⋮; en una frase, mantener presionada la burbuja |
 | Exportar archivo TXT, Markdown o SRT: compartir o guardar | ✅ | `export/TranscriptExport.kt`; tiempos opcionales en TXT y Markdown |
-| Importar audio desde otras apps (WhatsApp, Meet, Teams) | ⬜ | |
-| Editar el texto de una burbuja | ⬜ | |
+| Editar el texto de una burbuja | ✅ | Mantener presionada; volver a transcribir avisa que se pierden los cambios |
 | "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
 | Pestaña Resumen | ⬜ | Estaba en la maqueta; necesita un modelo de lenguaje |
 
@@ -83,6 +83,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Canary-180m como opción liviana | ⬜ | 207 MB; en PC, 4,4 % de palabras erradas (13,7 % con murmullo). Para teléfonos donde Parakeet no quepa |
 | ~~Whisper turbo~~ | ❌ | Descartado: más lento, 2,3 GB de RAM y repite palabras en tramos largos |
 | Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla |
+| Audios largos sin agotar la memoria | ✅ | `ml/Pcm.kt`: el audio decodificado va a un archivo temporal (~115 MB por hora) |
 | Análisis en segundo plano con WorkManager | ⬜ | Hoy hay que relanzarlo a mano si el sistema cierra la app |
 | Transcripción en la nube (opcional) | ⬜ | Solo si el usuario la activa |
 
@@ -129,7 +130,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras y exportación).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda y remuestreo).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

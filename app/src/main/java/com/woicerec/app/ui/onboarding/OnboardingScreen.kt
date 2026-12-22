@@ -64,7 +64,7 @@ private val pages = listOf(
         "Grabar",
         listOf(
             "Abajo, en el centro, está la pestaña Grabar.",
-            "Toca el botón rojo para empezar. Puedes pausar y seguir.",
+            "Toca el botón rojo para empezar. Puedes pausar, marcar momentos y bloquear el teléfono: la grabación sigue.",
             "Al detener, la grabación se guarda y se transcribe sola.",
         ),
     ),
@@ -74,7 +74,8 @@ private val pages = listOf(
         listOf(
             "Abajo a la izquierda están todas tus grabaciones.",
             "La flechita muestra un resumen y las opciones Renombrar y Borrar.",
-            "El corazón marca favoritas. Arriba puedes buscar.",
+            "El corazón marca favoritas. Arriba puedes buscar, también dentro de lo que se dijo.",
+            "Con Importar, o desde Compartir en otra app, agregas audios de WhatsApp o reuniones.",
         ),
     ),
     Page(
@@ -82,7 +83,7 @@ private val pages = listOf(
         "Escuchar",
         listOf(
             "Toca una grabación para abrirla.",
-            "Toca cualquier frase para saltar a ese momento.",
+            "Toca una frase para saltar a ese momento; mantenla presionada para copiarla o corregirla.",
             "\"Solo voz\" se salta los silencios y ruidos.",
         ),
     ),

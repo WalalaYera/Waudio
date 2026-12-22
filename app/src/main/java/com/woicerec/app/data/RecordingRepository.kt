@@ -31,11 +31,31 @@ class RecordingRepository(private val dao: RecordingDao) {
         dao.update(r.copy(favorite = !r.favorite))
     }
 
-    suspend fun saveAnalysis(id: Long, segments: List<Segment>, summary: String?) {
+    suspend fun addMarks(id: Long, positionsMs: List<Long>) =
+        dao.insertMarks(positionsMs.map { Mark(recordingId = id, positionMs = it) })
+
+    /** Todas las frases, para buscar en ellas. */
+    fun observePhrases(): Flow<List<PhraseRow>> = dao.observePhrases()
+
+    /** Corrige el texto de una frase y rehace el resumen, que sale de las primeras. */
+    suspend fun editPhrase(recordingId: Long, segmentId: Long, text: String) {
+        dao.updateText(segmentId, text)
+        val r = dao.get(recordingId) ?: return
+        dao.update(r.copy(summary = summarize(dao.segments(recordingId))))
+    }
+
+    suspend fun saveAnalysis(id: Long, segments: List<Segment>) {
         dao.replaceSegments(id, segments)
         val r = dao.get(id) ?: return
-        dao.update(r.copy(status = AnalysisStatus.DONE, progress = 100, summary = summary))
+        dao.update(r.copy(status = AnalysisStatus.DONE, progress = 100, summary = summarize(segments)))
     }
+
+    /** Resumen provisional: primeras palabras. Pendiente: modelo de lenguaje pequeño. */
+    private fun summarize(segments: List<Segment>): String? =
+        segments.filter { it.kind == SegmentKind.SPEECH }
+            .joinToString(" ") { it.text }
+            .take(140)
+            .ifBlank { null }
 
     /** Borra la fila y el archivo de audio. */
     suspend fun delete(id: Long) {

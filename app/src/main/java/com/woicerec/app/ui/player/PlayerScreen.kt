@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.woicerec.app.R
 import com.woicerec.app.data.AnalysisStatus
+import com.woicerec.app.data.Mark
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
@@ -73,7 +77,9 @@ import com.woicerec.app.export.TranscriptSharer
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.DeleteDialog
+import com.woicerec.app.ui.EditPhraseDialog
 import com.woicerec.app.ui.RenameDialog
+import com.woicerec.app.ui.RetranscribeDialog
 import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.theme.SoundColor
 import com.woicerec.app.ui.theme.toFamily
@@ -82,8 +88,10 @@ import com.woicerec.app.ui.theme.toFamily
 @Composable
 fun PlayerScreen(
     recordingId: Long,
+    /** Momento donde empezar, por ejemplo la frase encontrada al buscar. */
+    startMs: Long,
     onBack: () -> Unit,
-    vm: PlayerViewModel = viewModel(key = "player-$recordingId", factory = PlayerViewModel.factory(recordingId)),
+    vm: PlayerViewModel = viewModel(key = "player-$recordingId", factory = PlayerViewModel.factory(recordingId, startMs)),
 ) {
     val rec by vm.recording.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -103,6 +111,13 @@ fun PlayerScreen(
         DeleteDialog(title, onConfirm = { deleting = false; vm.delete(onBack) }, onDismiss = { deleting = false })
     }
 
+    var retranscribing by rememberSaveable { mutableStateOf(false) }
+    if (retranscribing) {
+        RetranscribeDialog(
+            onConfirm = { retranscribing = false; vm.analyze() },
+            onDismiss = { retranscribing = false },
+        )
+    }
     if (exporting) {
         ExportDialog(title, render = vm::export, onDismiss = { exporting = false })
     }
@@ -116,7 +131,9 @@ fun PlayerScreen(
             actions = {
                 // Rehacer la transcripción, por ejemplo tras cambiar de modelo o de idioma.
                 if (rec?.recording?.status == AnalysisStatus.DONE && modelState is ModelState.Ready) {
-                    IconButton(onClick = vm::analyze) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
+                    IconButton(onClick = {
+                        if (rec?.segments.orEmpty().any { it.edited }) retranscribing = true else vm.analyze()
+                    }) { Icon(Icons.Filled.Refresh, "Volver a transcribir") }
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Más opciones") }
@@ -193,9 +210,12 @@ fun PlayerScreen(
                     fontFamily = settings.font.toFamily(),
                     fontScale = settings.fontScale,
                     onSeek = vm::seekTo,
+                    onEdit = { id, text -> vm.editPhrase(id, text) },
                 )
             }
         }
+
+        Marks(rec?.marks.orEmpty(), onSeek = vm::seekTo)
 
         Controls(
             ui = ui,
@@ -233,11 +253,29 @@ private fun shareText(context: Context, title: String, text: String) {
 
 private const val TOO_LONG = "La transcripción es muy larga. Usa «Exportar archivo»."
 
+/** Momentos marcados al grabar. Tocar uno salta ahí. */
+@Composable
+private fun Marks(marks: List<Mark>, onSeek: (Long) -> Unit) {
+    if (marks.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(marks.sortedBy { it.positionMs }, key = { it.id }) { m ->
+            AssistChip(
+                onClick = { onSeek(m.positionMs) },
+                label = { Text(formatDuration(m.positionMs)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_flag), "Marca", Modifier.size(16.dp)) },
+            )
+        }
+    }
+}
+
 /**
  * Transcripción como chat: una burbuja por frase, todas a la izquierda (no hay
  * "mensajes propios"). Los sonidos van al centro, como avisos del chat.
  * La frase actual se resalta; tocar una salta a ese momento y mantenerla
- * presionada permite copiarla o compartirla.
+ * presionada permite copiarla, compartirla o corregirla.
  */
 @Composable
 private fun Transcript(
@@ -247,6 +285,7 @@ private fun Transcript(
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
+    onEdit: (Long, String) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val currentIndex = segments.indexOfFirst { positionMs in it.startMs until it.endMs }
@@ -263,7 +302,7 @@ private fun Transcript(
             if (seg.kind == SegmentKind.SOUND) {
                 SoundNotice(seg, active, onSeek)
             } else {
-                Bubble(title, seg, active, fontFamily, fontScale, onSeek)
+                Bubble(title, seg, active, fontFamily, fontScale, onSeek, onEdit)
             }
         }
     }
@@ -278,9 +317,14 @@ private fun Bubble(
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
+    onEdit: (Long, String) -> Unit,
 ) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) {
+        EditPhraseDialog(seg.text, onConfirm = { editing = false; onEdit(seg.id, it) }, onDismiss = { editing = false })
+    }
     val accent = MaterialTheme.colorScheme.primary
     val fill = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     // Esquina superior izquierda recta: la "cola" de la burbuja, como en un chat.
@@ -293,7 +337,7 @@ private fun Bubble(
                 .background(fill)
                 .then(if (active) Modifier.border(1.5.dp, accent, shape) else Modifier)
                 .combinedClickable(
-                    onLongClickLabel = "Copiar o compartir",
+                    onLongClickLabel = "Copiar, compartir o editar",
                     onLongClick = { menu = true },
                     onClick = { onSeek(seg.startMs) },
                 )
@@ -322,6 +366,11 @@ private fun Bubble(
                 text = { Text("Compartir frase") },
                 leadingIcon = { Icon(Icons.Filled.Share, null) },
                 onClick = { menu = false; shareText(context, title, seg.text) },
+            )
+            DropdownMenuItem(
+                text = { Text("Editar frase") },
+                leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                onClick = { menu = false; editing = true },
             )
         }
     }

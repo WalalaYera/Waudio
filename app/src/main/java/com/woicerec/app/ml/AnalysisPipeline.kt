@@ -6,7 +6,11 @@ import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,7 +33,11 @@ class AnalysisPipeline(
     private val vad: VoiceActivityDetector,
     private val transcriber: Transcriber,
     private val soundTagger: SoundTagger,
+    /** Carpeta temporal para el audio decodificado. */
+    private val tempDir: File,
 ) {
+    /** De a una: así varias importaciones seguidas no compiten por memoria. */
+    private val lock = Mutex()
 
     suspend fun analyze(recordingId: Long, settings: AppSettings) = withContext(Dispatchers.Default) {
         val rec = repository.get(recordingId) ?: return@withContext
@@ -38,8 +46,18 @@ class AnalysisPipeline(
             return@withContext
         }
         repository.update(rec.copy(status = AnalysisStatus.PROCESSING, progress = 0))
+        lock.withLock { process(recordingId, rec.filePath, settings) }
+    }
+
+    private suspend fun process(recordingId: Long, path: String, settings: AppSettings) {
+        // Borra también lo que haya dejado un análisis interrumpido.
+        tempDir.deleteRecursively()
+        tempDir.mkdirs()
+        val temp = File(tempDir, "$recordingId.pcm")
+        var opened: PcmFile? = null
         try {
-            val pcm = AudioDecoder.decodeToMono16k(rec.filePath)
+            AudioDecoder.decodeToMono16k(path, temp)
+            val pcm = PcmFile(temp).also { opened = it }
             val totalMs = pcm.size * 1000L / SAMPLE_RATE
             val speech = vad.detect(pcm)
             setProgress(recordingId, 20)
@@ -71,7 +89,7 @@ class AnalysisPipeline(
             if (settings.soundTags) {
                 for (gap in gaps(speech, totalMs)) {
                     if (gap.endMs - gap.startMs < MIN_SOUND_MS) continue
-                    val tags = soundTagger.tag(pcm.slice(gap)).filter { it.score >= MIN_TAG_SCORE }
+                    val tags = soundTagger.tag(pcm.slice(gap.copy(endMs = minOf(gap.endMs, gap.startMs + MAX_TAG_MS)))).filter { it.score >= MIN_TAG_SCORE }
                     if (tags.isEmpty()) continue
                     segments += Segment(
                         recordingId = recordingId,
@@ -85,10 +103,16 @@ class AnalysisPipeline(
             }
 
             segments.sortBy { it.startMs }
-            repository.saveAnalysis(recordingId, segments, summarize(segments))
-        } catch (e: Exception) {
+            repository.saveAnalysis(recordingId, segments)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // También OutOfMemoryError: mejor marcar el error que cerrar la app.
             Log.e("AnalysisPipeline", "Falló el análisis de $recordingId", e)
             repository.get(recordingId)?.let { repository.update(it.copy(status = AnalysisStatus.FAILED)) }
+        } finally {
+            opened?.close()
+            temp.delete()
         }
     }
 
@@ -96,18 +120,8 @@ class AnalysisPipeline(
         repository.get(id)?.let { repository.update(it.copy(progress = p)) }
     }
 
-    /** Resumen provisional: primeras palabras. Pendiente: modelo de lenguaje pequeño. */
-    private fun summarize(segments: List<Segment>): String? =
-        segments.filter { it.kind == SegmentKind.SPEECH }
-            .joinToString(" ") { it.text }
-            .take(140)
-            .ifBlank { null }
-
-    private fun FloatArray.slice(span: TimeSpan): FloatArray {
-        val from = (span.startMs * SAMPLE_RATE / 1000).toInt().coerceIn(0, size)
-        val to = (span.endMs * SAMPLE_RATE / 1000).toInt().coerceIn(from, size)
-        return copyOfRange(from, to)
-    }
+    private fun PcmFile.slice(span: TimeSpan): FloatArray =
+        read(span.startMs * SAMPLE_RATE / 1000, span.endMs * SAMPLE_RATE / 1000)
 
     private fun gaps(speech: List<TimeSpan>, totalMs: Long): List<TimeSpan> {
         val out = mutableListOf<TimeSpan>()
@@ -122,6 +136,8 @@ class AnalysisPipeline(
 
     companion object {
         const val MIN_SOUND_MS = 2_000L
+        /** Un silencio de una hora no cabe en memoria: se etiqueta solo el comienzo. */
+        const val MAX_TAG_MS = 30_000L
         const val ASR_PAD_MS = 250L
         const val MIN_TAG_SCORE = 0.3f
     }

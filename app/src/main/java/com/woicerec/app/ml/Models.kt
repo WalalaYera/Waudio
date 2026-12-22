@@ -16,7 +16,7 @@ data class TimeSpan(val startMs: Long, val endMs: Long)
 /** Detector de actividad de voz. Implementación prevista: Silero VAD. */
 interface VoiceActivityDetector {
     /** Devuelve los tramos que contienen voz. */
-    suspend fun detect(pcm: FloatArray): List<TimeSpan>
+    suspend fun detect(pcm: PcmFile): List<TimeSpan>
 }
 
 data class TranscribedPhrase(

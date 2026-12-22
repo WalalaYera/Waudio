@@ -26,7 +26,7 @@ private val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
  */
 class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 
-    override suspend fun detect(pcm: FloatArray): List<TimeSpan> {
+    override suspend fun detect(pcm: PcmFile): List<TimeSpan> {
         val config = VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "silero_vad.onnx",
@@ -50,11 +50,16 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
             }
         }
         try {
-            var i = 0
-            while (i + WINDOW <= pcm.size) {
-                vad.acceptWaveform(pcm.copyOfRange(i, i + WINDOW))
-                drain()
-                i += WINDOW
+            var from = 0L
+            while (from + WINDOW <= pcm.size) {
+                val block = pcm.read(from, from + WINDOW * BLOCK)
+                var i = 0
+                while (i + WINDOW <= block.size) {
+                    vad.acceptWaveform(block.copyOfRange(i, i + WINDOW))
+                    drain()
+                    i += WINDOW
+                }
+                from += i
             }
             vad.flush()
             drain()
@@ -66,6 +71,8 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 
     companion object {
         const val WINDOW = 512
+        /** Ventanas que se leen del disco de una vez. */
+        const val BLOCK = 64
         const val MIN_SILENCE_S = 0.4f
         const val MAX_SPEECH_S = 12f
     }

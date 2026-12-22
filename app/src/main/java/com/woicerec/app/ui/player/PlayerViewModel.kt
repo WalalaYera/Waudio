@@ -41,7 +41,7 @@ data class PlaybackUi(
     val voiceOnly: Boolean = false,
 )
 
-class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : ViewModel() {
+class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long) : ViewModel() {
     private val c = app.container
     private val player = AudioPlayer()
     private var ticker: Job? = null
@@ -64,9 +64,11 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
     init {
         viewModelScope.launch {
             val rec = recording.filterNotNull().first()
-            player.load(rec.recording.filePath)
+            // Un archivo dañado no debe cerrar la app: el reproductor queda en cero.
+            if (runCatching { player.load(rec.recording.filePath) }.isFailure) player.release()
             player.setOnCompletion { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) } }
             _ui.update { it.copy(durationMs = player.durationMs) }
+            if (startMs > 0) seekTo(startMs)
         }
     }
 
@@ -104,6 +106,8 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
             onDone()
         }
     }
+
+    fun editPhrase(segmentId: Long, text: String) = viewModelScope.launch { c.recordings.editPhrase(id, segmentId, text) }
 
     /** Solo las frases, para copiar o compartir como texto. */
     fun plainText(): String = TranscriptExport.plainText(recording.value?.segments.orEmpty())
@@ -162,8 +166,8 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
 
     companion object {
         val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-        fun factory(id: Long): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PlayerViewModel(app(), id) }
+        fun factory(id: Long, startMs: Long): ViewModelProvider.Factory = viewModelFactory {
+            initializer { PlayerViewModel(app(), id, startMs) }
         }
     }
 }

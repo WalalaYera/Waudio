@@ -1,5 +1,7 @@
 package com.woicerec.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
 import com.woicerec.app.ui.onboarding.OnboardingScreen
 import com.woicerec.app.ui.WoiceRecNavHost
 import com.woicerec.app.ui.theme.WoiceRecTheme
@@ -17,6 +20,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Solo la primera vez: ni al girar la pantalla ni al volver desde Recientes.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) {
+            (application as WoiceRecApp).container.importAudio(sharedAudio(intent))
+        }
         val settingsFlow = (application as WoiceRecApp).container.settings.settings
         setContent {
             // null hasta leer los ajustes: así no aparece el tutorial un instante a quien ya lo vio.
@@ -28,5 +36,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Audios enviados desde el menú Compartir de otra app. */
+    private fun sharedAudio(intent: Intent): List<Uri> = when (intent.action) {
+        Intent.ACTION_SEND ->
+            listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        Intent.ACTION_SEND_MULTIPLE ->
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        else -> emptyList()
     }
 }

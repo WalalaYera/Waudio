@@ -20,7 +20,8 @@ class AudioRecorder(private val context: Context) {
 
     val isRecording: Boolean get() = recorder != null
 
-    fun start(quality: AudioQuality): File {
+    /** [onError] avisa si la grabación se corta sola, por ejemplo por falta de espacio. */
+    fun start(quality: AudioQuality, onError: () -> Unit): File {
         check(recorder == null) { "Ya hay una grabación en curso" }
         val dir = File(context.filesDir, "recordings").apply { mkdirs() }
         val file = File(dir, "rec_${System.currentTimeMillis()}.m4a")
@@ -34,14 +35,21 @@ class AudioRecorder(private val context: Context) {
         } else {
             @Suppress("DEPRECATION") MediaRecorder()
         }
-        r.setAudioSource(MediaRecorder.AudioSource.MIC)
-        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-        r.setAudioSamplingRate(sampleRate)
-        r.setAudioEncodingBitRate(bitRate)
-        r.setOutputFile(file.absolutePath)
-        r.prepare()
-        r.start()
+        try {
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioSamplingRate(sampleRate)
+            r.setAudioEncodingBitRate(bitRate)
+            r.setOutputFile(file.absolutePath)
+            r.setOnErrorListener { _, _, _ -> onError() }
+            r.prepare()
+            r.start()
+        } catch (e: Exception) {
+            r.release()
+            file.delete()
+            throw e
+        }
         recorder = r
         currentFile = file
         return file
@@ -54,12 +62,16 @@ class AudioRecorder(private val context: Context) {
     /** Amplitud máxima desde la última llamada (0..32767), para dibujar la onda. */
     fun maxAmplitude(): Int = recorder?.maxAmplitude ?: 0
 
-    /** Detiene y devuelve el archivo, o null si no había grabación. */
+    /** Detiene y devuelve el archivo, o null si no había grabación o no quedó audio válido. */
     fun stop(): File? {
         val r = recorder ?: return null
-        runCatching { r.stop() }
+        // stop() falla si no se alcanzó a grabar nada; el archivo queda inservible.
+        val ok = runCatching { r.stop() }.isSuccess
         r.release()
         recorder = null
-        return currentFile.also { currentFile = null }
+        val file = currentFile
+        currentFile = null
+        if (!ok) file?.delete()
+        return file.takeIf { ok }
     }
 }

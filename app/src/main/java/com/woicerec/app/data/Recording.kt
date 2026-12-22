@@ -1,5 +1,6 @@
 package com.woicerec.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -62,10 +63,33 @@ data class Segment(
     val confidence: Float? = null,
     /** Sin uso desde 0.6.0 (se quitó la identificación de hablantes); se deja para no migrar. */
     val embedding: ByteArray? = null,
+    /** El usuario corrigió el texto; volver a transcribir perdería el cambio. */
+    @ColumnInfo(defaultValue = "0") val edited: Boolean = false,
+)
+
+/** Momento marcado por el usuario mientras grababa. */
+@Entity(
+    tableName = "marks",
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recordingId")],
+)
+data class Mark(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recordingId: Long,
+    val positionMs: Long,
 )
 
 data class RecordingWithSegments(
     @Embedded val recording: Recording,
     @Relation(parentColumn = "id", entityColumn = "recordingId")
     val segments: List<Segment>,
+    @Relation(parentColumn = "id", entityColumn = "recordingId")
+    val marks: List<Mark> = emptyList(),
 )
