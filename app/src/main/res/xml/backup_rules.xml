@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 y anteriores. Solo se respaldan los ajustes: ni audios ni transcripciones. -->
+<full-backup-content>
+    <exclude domain="file" path="recordings/" />
+    <exclude domain="file" path="models/" />
+    <exclude domain="database" path="." />
+</full-backup-content>

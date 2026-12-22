@@ -10,9 +10,12 @@ import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.RecordingWithSegments
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.export.ExportFormat
+import com.woicerec.app.export.TranscriptExport
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.app
+import com.woicerec.app.ui.formatDate
 import com.woicerec.app.WoiceRecApp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -90,7 +93,6 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
         _ui.update { it.copy(speed = next) }
     }
 
-    /** Transcribe de nuevo (o por primera vez). Corre en el ámbito de la app. */
     fun rename(title: String) = viewModelScope.launch { c.recordings.rename(id, title) }
 
     /** Detiene la reproducción, borra audio y transcripción, y avisa al terminar. */
@@ -103,6 +105,18 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long) : View
         }
     }
 
+    /** Solo las frases, para copiar o compartir como texto. */
+    fun plainText(): String = TranscriptExport.plainText(recording.value?.segments.orEmpty())
+
+    /** Contenido del archivo a exportar. Espera a que la grabación esté cargada. */
+    suspend fun export(format: ExportFormat, withTimes: Boolean): String {
+        val rec = recording.filterNotNull().first()
+        return TranscriptExport.render(
+            format, rec.recording.title, formatDate(rec.recording.createdAt), rec.segments, withTimes,
+        )
+    }
+
+    /** Transcribe de nuevo (o por primera vez). Corre en el ámbito de la app. */
     fun analyze() {
         app.appScope.launch { c.pipeline.analyze(id, settings.value) }
     }

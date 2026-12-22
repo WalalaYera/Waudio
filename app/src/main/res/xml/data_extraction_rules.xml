@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 y posteriores. A la nube solo van los ajustes: ni audios ni transcripciones. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="recordings/" />
+        <exclude domain="file" path="models/" />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <!-- Paso directo de un teléfono a otro, sin nube: se llevan las grabaciones, no los modelos. -->
+    <device-transfer>
+        <exclude domain="file" path="models/" />
+    </device-transfer>
+</data-extraction-rules>

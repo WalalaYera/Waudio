@@ -1,12 +1,17 @@
 package com.woicerec.app.ui.player
 
+import android.content.Context
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +31,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +69,7 @@ import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.export.TranscriptSharer
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.DeleteDialog
@@ -85,12 +93,18 @@ fun PlayerScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val title = rec?.recording?.title.orEmpty()
     if (renaming) {
         RenameDialog(title, onConfirm = { vm.rename(it); renaming = false }, onDismiss = { renaming = false })
     }
     if (deleting) {
         DeleteDialog(title, onConfirm = { deleting = false; vm.delete(onBack) }, onDismiss = { deleting = false })
+    }
+
+    if (exporting) {
+        ExportDialog(title, render = vm::export, onDismiss = { exporting = false })
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -107,6 +121,25 @@ fun PlayerScreen(
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Más opciones") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        val hasText = rec?.recording?.status == AnalysisStatus.DONE &&
+                            rec?.segments.orEmpty().any { it.kind == SegmentKind.SPEECH }
+                        if (hasText) {
+                            DropdownMenuItem(
+                                text = { Text("Copiar transcripción") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
+                                onClick = { menu = false; copyText(context, vm.plainText()) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Compartir como texto") },
+                                leadingIcon = { Icon(Icons.Filled.Share, null) },
+                                onClick = { menu = false; shareText(context, title, vm.plainText()) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Exportar archivo") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_export), null) },
+                                onClick = { menu = false; exporting = true },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Renombrar") },
                             leadingIcon = { Icon(Icons.Filled.Edit, null) },
@@ -154,6 +187,7 @@ fun PlayerScreen(
                 shown.isEmpty() ->
                     Placeholder(if (tab == 0) "No se detectó voz" else "Sin sonidos detectados")
                 else -> Transcript(
+                    title = title,
                     segments = shown,
                     positionMs = ui.positionMs,
                     fontFamily = settings.font.toFamily(),
@@ -182,13 +216,32 @@ private fun Placeholder(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
 }
 
-/** Lista de frases. La frase actual se resalta y tocar una salta a ese momento. */
+private fun copyText(context: Context, text: String) {
+    if (!TranscriptSharer.copy(context, text)) {
+        Toast.makeText(context, TOO_LONG, Toast.LENGTH_LONG).show()
+    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        // Desde Android 13 el sistema ya avisa que se copió.
+        Toast.makeText(context, "Texto copiado", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun shareText(context: Context, title: String, text: String) {
+    if (!TranscriptSharer.shareText(context, title, text)) {
+        Toast.makeText(context, TOO_LONG, Toast.LENGTH_LONG).show()
+    }
+}
+
+private const val TOO_LONG = "La transcripción es muy larga. Usa «Exportar archivo»."
+
 /**
  * Transcripción como chat: una burbuja por frase, todas a la izquierda (no hay
  * "mensajes propios"). Los sonidos van al centro, como avisos del chat.
+ * La frase actual se resalta; tocar una salta a ese momento y mantenerla
+ * presionada permite copiarla o compartirla.
  */
 @Composable
 private fun Transcript(
+    title: String,
     segments: List<Segment>,
     positionMs: Long,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
@@ -210,20 +263,24 @@ private fun Transcript(
             if (seg.kind == SegmentKind.SOUND) {
                 SoundNotice(seg, active, onSeek)
             } else {
-                Bubble(seg, active, fontFamily, fontScale, onSeek)
+                Bubble(title, seg, active, fontFamily, fontScale, onSeek)
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Bubble(
+    title: String,
     seg: Segment,
     active: Boolean,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
 ) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
     val accent = MaterialTheme.colorScheme.primary
     val fill = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     // Esquina superior izquierda recta: la "cola" de la burbuja, como en un chat.
@@ -235,7 +292,11 @@ private fun Bubble(
                 .clip(shape)
                 .background(fill)
                 .then(if (active) Modifier.border(1.5.dp, accent, shape) else Modifier)
-                .clickable { onSeek(seg.startMs) }
+                .combinedClickable(
+                    onLongClickLabel = "Copiar o compartir",
+                    onLongClick = { menu = true },
+                    onClick = { onSeek(seg.startMs) },
+                )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
@@ -249,6 +310,18 @@ private fun Bubble(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.End),
+            )
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text("Copiar frase") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) },
+                onClick = { menu = false; copyText(context, seg.text) },
+            )
+            DropdownMenuItem(
+                text = { Text("Compartir frase") },
+                leadingIcon = { Icon(Icons.Filled.Share, null) },
+                onClick = { menu = false; shareText(context, title, seg.text) },
             )
         }
     }

@@ -29,6 +29,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Cronómetro y onda en vivo | ✅ | |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
 | Marcas durante la grabación | ⬜ | Estaba en la maqueta |
+| Grabar con la pantalla apagada | ⬜ | Falta un servicio en primer plano de micrófono |
 | Aviso "voz detectada / sonido sin voz" | ⬜ | |
 | Transcripción en vivo mientras se graba | ⬜ | Baja prioridad: el usuario no la considera necesaria |
 | Formato de grabación elegible (WAV, etc.) | ⬜ | Estaba en la maqueta |
@@ -59,6 +60,10 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Transcripción como chat: una burbuja por frase, siempre a la izquierda | ✅ | Decisión del usuario: nunca a la derecha; los sonidos van como aviso centrado |
 | "Transcribir ahora" y ⟳ "Volver a transcribir" | ✅ | |
 | Menú ⋮ con Renombrar y Borrar | ✅ | |
+| Copiar y compartir como texto, toda la transcripción o una frase | ✅ | Menú ⋮; en una frase, mantener presionada la burbuja |
+| Exportar archivo TXT, Markdown o SRT: compartir o guardar | ✅ | `export/TranscriptExport.kt`; tiempos opcionales en TXT y Markdown |
+| Importar audio desde otras apps (WhatsApp, Meet, Teams) | ⬜ | |
+| Editar el texto de una burbuja | ⬜ | |
 | "Reducir ruido" (apagado → suave → fuerte) | 🟡 | Guarda el nivel, pero no procesa el audio todavía |
 | Pestaña Resumen | ⬜ | Estaba en la maqueta; necesita un modelo de lenguaje |
 
@@ -109,6 +114,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Tema sistema / claro / oscuro | ✅ | |
 | Descarga y borrado de modelos | ✅ | |
 | Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
+| Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
 
 ### Distribución
 
@@ -123,7 +129,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases y unión de tokens en palabras).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras y exportación).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.
