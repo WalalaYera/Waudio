@@ -5,13 +5,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Salida de texto hacia otras apps: portapapeles, menú Compartir y archivos. */
+/** Salida hacia otras apps: portapapeles, menú Compartir y archivos. */
 object TranscriptSharer {
 
     /** Android limita a cerca de 1 MB lo que una app le pasa a otra; con más texto hay que usar un archivo. */
@@ -45,6 +46,19 @@ object TranscriptSharer {
             val file = File(dir, name).apply { writeText(content) }
             FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         }
+        shareUri(context, name, mimeType, uri)
+    }
+
+    /** Comparte el audio original con el título de la grabación como nombre. */
+    fun shareAudio(context: Context, title: String, path: String) {
+        val file = File(path)
+        val name = TranscriptExport.fileName(title, file.extension)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file, name)
+        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "audio/*"
+        shareUri(context, name, type, uri)
+    }
+
+    private fun shareUri(context: Context, name: String, mimeType: String, uri: Uri) {
         val send = Intent(Intent.ACTION_SEND)
             .setType(mimeType)
             .putExtra(Intent.EXTRA_STREAM, uri)

@@ -2,6 +2,7 @@ package com.woicerec.app.ml
 
 import android.content.res.AssetManager
 import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -79,7 +80,7 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 }
 
 /**
- * Transcripción con Whisper-small o Parakeet v3 (int8) sobre sherpa-onnx. El modelo
+ * Transcripción con Canary, Parakeet v3 o Whisper-small (int8) sobre sherpa-onnx. El modelo
  * se carga la primera vez que se usa y se mantiene en memoria hasta [release]. Solo
  * hay uno cargado a la vez: Parakeet usa cerca de 1,6 GB de RAM medido en PC.
  */
@@ -106,7 +107,7 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
             rec.decode(stream)
             val result = rec.getResult(stream)
             val words = when (model) {
-                AsrModel.WHISPER_SMALL -> emptyList()
+                AsrModel.CANARY_180M, AsrModel.WHISPER_SMALL -> emptyList()
                 AsrModel.PARAKEET_V3 ->
                     TokenWords.join(result.tokens.toList(), result.timestamps, result.durations, offsetMs)
             }
@@ -117,8 +118,13 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
     }
 
     private fun recognizerFor(model: AsrModel, language: String): OfflineRecognizer {
-        // "auto" = Whisper detecta el idioma (cadena vacía en sherpa-onnx). Parakeet siempre lo detecta.
-        val lang = if (language == "auto" || model == AsrModel.PARAKEET_V3) "" else language
+        val lang = when (model) {
+            // Canary no detecta el idioma: hay que decírselo.
+            AsrModel.CANARY_180M -> if (language == "auto") "es" else language
+            AsrModel.PARAKEET_V3 -> ""
+            // "auto" = Whisper lo detecta (cadena vacía en sherpa-onnx).
+            AsrModel.WHISPER_SMALL -> if (language == "auto") "" else language
+        }
         val key = Key(model, lang)
         recognizer?.let { if (loaded == key) return it }
         // Liberar antes de cargar el otro, para no tener los dos en memoria.
@@ -128,6 +134,7 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
         val config = OfflineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
             modelConfig = when (model) {
+                AsrModel.CANARY_180M -> canaryConfig(lang)
                 AsrModel.WHISPER_SMALL -> whisperConfig(lang)
                 AsrModel.PARAKEET_V3 -> parakeetConfig()
             },
@@ -136,6 +143,22 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
             recognizer = it
             loaded = key
         }
+    }
+
+    private fun canaryConfig(lang: String): OfflineModelConfig {
+        val m = ModelManager.CANARY_180M
+        return OfflineModelConfig(
+            canary = OfflineCanaryModelConfig(
+                encoder = models.file(m, "encoder.int8.onnx").absolutePath,
+                decoder = models.file(m, "decoder.int8.onnx").absolutePath,
+                // Mismo idioma de entrada y salida: transcribe, no traduce.
+                srcLang = lang,
+                tgtLang = lang,
+                usePnc = true,
+            ),
+            tokens = models.file(m, "tokens.txt").absolutePath,
+            numThreads = threads,
+        )
     }
 
     private fun whisperConfig(lang: String): OfflineModelConfig {

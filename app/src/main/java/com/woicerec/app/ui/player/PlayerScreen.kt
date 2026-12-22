@@ -44,7 +44,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -158,6 +157,14 @@ fun PlayerScreen(
                             )
                         }
                         DropdownMenuItem(
+                            text = { Text("Compartir audio") },
+                            leadingIcon = { Icon(Icons.Filled.Share, null) },
+                            onClick = {
+                                menu = false
+                                rec?.recording?.let { TranscriptSharer.shareAudio(context, it.title, it.filePath) }
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Renombrar") },
                             leadingIcon = { Icon(Icons.Filled.Edit, null) },
                             onClick = { menu = false; renaming = true },
@@ -219,6 +226,7 @@ fun PlayerScreen(
 
         Controls(
             ui = ui,
+            segments = segments,
             noiseLevel = settings.noiseLevel,
             noiseModel = settings.noiseModel,
             onSeek = vm::seekTo,
@@ -396,6 +404,7 @@ private fun SoundNotice(seg: Segment, active: Boolean, onSeek: (Long) -> Unit) {
 @Composable
 private fun Controls(
     ui: PlaybackUi,
+    segments: List<Segment>,
     noiseLevel: NoiseLevel,
     noiseModel: NoiseModel,
     onSeek: (Long) -> Unit,
@@ -406,11 +415,7 @@ private fun Controls(
     onNoise: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Slider(
-            value = ui.positionMs.toFloat(),
-            onValueChange = { onSeek(it.toLong()) },
-            valueRange = 0f..ui.durationMs.coerceAtLeast(1).toFloat(),
-        )
+        Timeline(ui.positionMs, ui.durationMs, segments, onSeek)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(ui.positionMs), style = MaterialTheme.typography.labelMedium)
             Text(formatDuration(ui.durationMs), style = MaterialTheme.typography.labelMedium)

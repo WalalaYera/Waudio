@@ -8,7 +8,7 @@ Grabadora de voz para Android que transcribe en el teléfono dividiendo en frase
 
 ## Estado de las funciones
 
-Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléfonos reales) · 🟡 **Parcial** (existe la interfaz, falta la funcionalidad) · ⬜ **Pendiente** · ❌ **Quitada**
+Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléfonos reales) · 🟡 **Parcial** (existe la interfaz, falta la funcionalidad) · ⬜ **Pendiente** · ❌ **Quitada o descartada**
 
 ### Primer inicio
 
@@ -30,9 +30,9 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
 | Marcas durante la grabación | ✅ | Botón de bandera y notificación; en el reproductor, tocar una marca salta ahí |
 | Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener |
-| Aviso "voz detectada / sonido sin voz" | ⬜ | |
-| Transcripción en vivo mientras se graba | ⬜ | Baja prioridad: el usuario no la considera necesaria |
-| Formato de grabación elegible (WAV, etc.) | ⬜ | Estaba en la maqueta |
+| Aviso "voz detectada / sonido sin voz" | ⬜ | Se resolverá de forma gráfica en la etapa de diseño; ver "Etapa de diseño" |
+| ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
+| Formato de grabación: M4A o WAV | ✅ | Ajustes → Grabación. `audio/WavRecorder.kt`; un WAV cortado de golpe se recupera al abrir la app |
 
 ### Biblioteca
 
@@ -45,15 +45,15 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Favoritas (marcar y filtrar) | ✅ | |
 | Estado "procesando X%", "sin transcribir", "error" como texto | ✅ | |
 | Búsqueda dentro de las transcripciones | ✅ | `data/TextSearch.kt`; muestra la frase y al abrir salta a ella |
-| Filtros "con voz" / "con sonidos" | ⬜ | Estaban en la maqueta |
-| Barra de voz y sonidos al desplegar una fila | ⬜ | Estaba en la maqueta |
+| ~~Filtros "con voz" / "con sonidos"~~ | ❌ | Descartados (decisión del usuario) |
 | Borrar y renombrar grabaciones | ✅ | En la fila desplegada de la biblioteca y en el menú ⋮ del reproductor; borrar pide confirmación |
 
 ### Reproductor
 
 | Función | Estado | Notas |
 |---|---|---|
-| Play/pausa, barra de avance, ±10 s | ✅ | |
+| Play/pausa, línea de tiempo deslizante, ±10 s | ✅ | `ui/player/Timeline.kt`: con color donde hay voz y gris en los silencios. Reemplaza la barra que la maqueta tenía en la biblioteca |
+| Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
 | Pestañas Transcripción y Sonidos | ✅ | Sonidos queda vacía hasta integrar el clasificador |
@@ -71,28 +71,28 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 
 | Función | Estado | Notas |
 |---|---|---|
-| Whisper-small int8 en el teléfono (sherpa-onnx) | ✅ | 375 MB, se descarga desde Ajustes con avance y reanudación |
-| Parakeet v3 int8, elegible en Ajustes → Transcripción | ✅ | 672 MB y ~1,6 GB de RAM. En PC, con 100 frases en español (FLEURS), 2,9 % de palabras erradas contra 5,3 % de Whisper-small; con murmullo, 11,8 % contra 23,6 %; unas 5 veces más rápido. Detecta el idioma solo. Whisper sigue por defecto hasta medirlo en teléfonos |
+| Canary-180m int8, modelo por defecto | ✅ | 207 MB y ~0,8 GB de RAM. En PC, 4,4 % de palabras erradas (13,7 % con murmullo) y unas 3 veces más rápido que Whisper-small. Solo español e inglés en la app, sin detección de idioma. Quien ya usaba la app conserva el modelo que tenía elegido |
+| Whisper-small int8, elegible | ✅ | 375 MB. Era el modelo por defecto hasta 0.10.0 |
+| Parakeet v3 int8, elegible en Ajustes → Transcripción | ✅ | 672 MB y ~1,6 GB de RAM. En PC, con 100 frases en español (FLEURS), 2,9 % de palabras erradas contra 5,3 % de Whisper-small; con murmullo, 11,8 % contra 23,6 %; unas 5 veces más rápido. Detecta el idioma solo. |
 | Silero VAD: cortar en cada pausa (0,4 s, máx. 12 s) | ✅ | En assets, 630 KB |
-| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; con Whisper, tiempos estimados dentro de cada tramo (~0,4 s de error) |
+| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; con Canary y Whisper, tiempos estimados dentro de cada tramo (~0,4 s de error) |
 | Idioma: español, inglés o automático | ✅ | |
 | ~~Identificación de hablantes~~ | ❌ | Quitada en 0.6.0: con CAM++ y clustering propio, en audios reales de 2 personas salían 5 o 6 hablantes. Las columnas `speaker`, `embedding` y `speakerCount` quedan en la base sin uso |
 | Medir velocidad y calidad en teléfonos reales | ⬜ | En el PC: 0,45× la duración del audio |
 | Tiempos por palabra con Parakeet | ✅ | `ml/TokenWords.kt` une los tokens en palabras |
 | Tiempos por palabra con Whisper | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
-| Canary-180m como opción liviana | ⬜ | 207 MB; en PC, 4,4 % de palabras erradas (13,7 % con murmullo). Para teléfonos donde Parakeet no quepa |
 | ~~Whisper turbo~~ | ❌ | Descartado: más lento, 2,3 GB de RAM y repite palabras en tramos largos |
 | Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla |
 | Audios largos sin agotar la memoria | ✅ | `ml/Pcm.kt`: el audio decodificado va a un archivo temporal (~115 MB por hora) |
-| Análisis en segundo plano con WorkManager | ⬜ | Hoy hay que relanzarlo a mano si el sistema cierra la app |
-| Transcripción en la nube (opcional) | ⬜ | Solo si el usuario la activa |
+| ~~Análisis en segundo plano con WorkManager~~ | ❌ | Descartado por ahora (decisión del usuario). Si el sistema cierra la app, hay que relanzarlo a mano |
+| ~~Transcripción en la nube (opcional)~~ | ❌ | Descartada por ahora (decisión del usuario) |
 
 ### Sonidos sin voz
 
 | Función | Estado | Notas |
 |---|---|---|
-| Etiquetas de sonido (YAMNet o CED-tiny) | 🟡 | Interruptor y pestaña listos; el clasificador es un stub que no devuelve nada |
-| Descripción en lenguaje natural ("lluvia y una puerta que se cierra") | ⬜ | Investigación: CLAP, Gemma 3n |
+| ~~Etiquetas de sonido (YAMNet o CED-tiny)~~ | ❌ | Descartada por ahora (decisión del usuario). La pestaña Sonidos y el interruptor de Ajustes siguen en la app, sin efecto |
+| ~~Descripción en lenguaje natural ("lluvia y una puerta que se cierra")~~ | ❌ | Descartada por ahora (decisión del usuario). Investigación: CLAP, Gemma 3n |
 | Entrenar un detector propio de sonidos sin voz | ⬜ | Plan de 6 pasos en el documento de estado del arte |
 
 ### Supresión de ruido
@@ -126,13 +126,19 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | APK por arquitectura, publicado como Release en GitHub | ✅ | Firmado con la llave de debug |
 | Firma propia y publicación en Play | ⬜ | |
 
+## Etapa de diseño
+
+Cuando el usuario diga que empieza la etapa de diseño de la app, preguntarle por estos temas antes de seguir:
+
+- Cómo mostrar gráficamente, mientras se graba, si se detecta voz o sonido sin voz.
+
 ## Desarrollo
 
 - Kotlin, Jetpack Compose, Material 3, Room, DataStore. minSdk 26, targetSdk 34, AGP 8.5, Kotlin 2.0, Gradle 8.7.
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo y reducción de ruido).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV y línea de tiempo).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

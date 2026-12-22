@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <!-- Solo los archivos exportados: las grabaciones no quedan accesibles. -->
+    <!-- Otra app solo recibe acceso al archivo que el usuario comparte, no a la carpeta. -->
     <cache-path name="exports" path="exports/" />
+    <files-path name="recordings" path="recordings/" />
 </paths>

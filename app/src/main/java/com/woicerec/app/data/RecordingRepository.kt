@@ -21,6 +21,8 @@ class RecordingRepository(private val dao: RecordingDao) {
      */
     suspend fun resetInterrupted() = dao.resetInterrupted()
 
+    suspend fun filePaths(): List<String> = dao.filePaths()
+
     suspend fun rename(id: Long, title: String) {
         val r = dao.get(id) ?: return
         dao.update(r.copy(title = title))

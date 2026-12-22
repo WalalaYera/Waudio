@@ -1,7 +1,7 @@
 package com.woicerec.app.audio
 
 import android.os.SystemClock
-import com.woicerec.app.data.AudioQuality
+import com.woicerec.app.data.AppSettings
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +37,7 @@ data class RecorderUi(
  */
 class RecordingSession(
     private val recorder: AudioRecorder,
-    private val quality: suspend () -> AudioQuality,
+    private val settings: suspend () -> AppSettings,
     /** Guarda la grabación y devuelve su id. */
     private val save: suspend (file: File, durationMs: Long, marks: List<Long>) -> Long,
 ) {
@@ -61,7 +61,8 @@ class RecordingSession(
         if (busy || _ui.value.state != RecState.IDLE) return true
         busy = true
         try {
-            recorder.start(quality(), onError = ::stop)
+            val s = settings()
+            recorder.start(s.quality, s.format, onError = ::stop)
         } catch (e: Exception) {
             fail("No se pudo grabar. Revisa si otra app está usando el micrófono.")
             return false

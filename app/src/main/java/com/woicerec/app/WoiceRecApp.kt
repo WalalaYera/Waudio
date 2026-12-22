@@ -15,6 +15,9 @@ class WoiceRecApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, appScope)
-        appScope.launch { container.recordings.resetInterrupted() }
+        appScope.launch {
+            container.recordings.resetInterrupted()
+            container.recoverRecordings()
+        }
     }
 }

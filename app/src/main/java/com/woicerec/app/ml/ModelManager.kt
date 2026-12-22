@@ -125,6 +125,20 @@ class ModelManager(context: Context) {
         private const val HF_PARAKEET =
             "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
 
+        private const val HF_CANARY =
+            "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/resolve/main"
+
+        /** Canary 180m flash de NVIDIA (español, inglés, alemán y francés), int8. 207 MB en total. */
+        val CANARY_180M = DownloadableModel(
+            id = "canary-180m-flash-int8",
+            label = "Canary 180m (int8)",
+            files = listOf(
+                ModelFile("encoder.int8.onnx", "$HF_CANARY/encoder.int8.onnx", 132_678_643),
+                ModelFile("decoder.int8.onnx", "$HF_CANARY/decoder.int8.onnx", 74_437_848),
+                ModelFile("tokens.txt", "$HF_CANARY/tokens.txt", 53_555),
+            ),
+        )
+
         /** Whisper-small multilingüe, cuantizado a int8 (sherpa-onnx). 358 MB en total. */
         val WHISPER_SMALL = DownloadableModel(
             id = "whisper-small-int8",
@@ -149,6 +163,7 @@ class ModelManager(context: Context) {
         )
 
         fun forAsr(model: AsrModel) = when (model) {
+            AsrModel.CANARY_180M -> CANARY_180M
             AsrModel.WHISPER_SMALL -> WHISPER_SMALL
             AsrModel.PARAKEET_V3 -> PARAKEET_V3
         }
@@ -156,6 +171,6 @@ class ModelManager(context: Context) {
         /** Modelos que ya no se usan; sus archivos se borran al iniciar. */
         private val OBSOLETE = listOf("speaker-campplus")
 
-        val ALL = listOf(WHISPER_SMALL, PARAKEET_V3)
+        val ALL = listOf(CANARY_180M, PARAKEET_V3, WHISPER_SMALL)
     }
 }

@@ -42,13 +42,15 @@ object TranscriptExport {
     }
 
     /** Nombre de archivo válido en Android y en Windows. */
-    fun fileName(title: String, format: ExportFormat): String {
+    fun fileName(title: String, format: ExportFormat) = fileName(title, format.extension)
+
+    fun fileName(title: String, extension: String): String {
         val clean = title
             .replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ")
             .replace(Regex("\\s+"), " ")
             .take(80)
             .trim(' ', '.')
-        return "${clean.ifEmpty { "grabación" }}.${format.extension}"
+        return "${clean.ifEmpty { "grabación" }}.$extension"
     }
 
     private fun srt(items: List<Segment>): String = buildString {

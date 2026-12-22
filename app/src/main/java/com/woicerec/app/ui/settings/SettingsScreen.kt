@@ -35,6 +35,7 @@ import com.woicerec.app.data.AsrModel
 import com.woicerec.app.data.AudioQuality
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
+import com.woicerec.app.data.RecordFormat
 import com.woicerec.app.data.ThemeMode
 import com.woicerec.app.data.TranscriptFont
 import com.woicerec.app.ml.DownloadableModel
@@ -75,17 +76,28 @@ fun SettingsScreen() {
 
         Section("Grabación")
         Choice("Calidad", AudioQuality.entries, s.quality, { it.label }) { v -> set { it.copy(quality = v) } }
+        Choice("Formato", RecordFormat.entries, s.format, { it.name }) { v -> set { it.copy(format = v) } }
+        Text(
+            if (s.format == RecordFormat.M4A) {
+                "Liviano y fácil de compartir."
+            } else {
+                "Sin comprimir, para editar el audio. Si la app se cierra de golpe, se recupera lo grabado."
+            } + " Cerca de ${s.quality.megabytesPerHour(s.format)} MB por hora.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Section("Transcripción")
         Choice("Modelo de transcripción", AsrModel.entries, s.asrModel, { it.label }) { v ->
             set { it.copy(asrModel = v) }
         }
-        ModelCard(ModelManager.WHISPER_SMALL, "Más liviano. Corre en el teléfono, sin internet.")
+        ModelCard(ModelManager.CANARY_180M, "Recomendado: el más liviano, y rápido. Español e inglés.")
         ModelCard(
             ModelManager.PARAKEET_V3,
-            "Más preciso en español y más rápido en las pruebas en PC. Usa cerca de 1,6 GB de memoria: " +
+            "El más preciso y rápido en las pruebas en PC. Usa cerca de 1,6 GB de memoria: " +
                 "puede fallar en teléfonos modestos.",
         )
+        ModelCard(ModelManager.WHISPER_SMALL, "Menos preciso y más lento. Sirve para otros idiomas.")
         if (s.asrModel == AsrModel.PARAKEET_V3) {
             Text(
                 "Idioma: Parakeet lo detecta solo.",
@@ -93,7 +105,11 @@ fun SettingsScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            Choice("Idioma", listOf("es", "en", "auto"), s.language, { it }) { v -> set { it.copy(language = v) } }
+            // Canary no tiene detección automática.
+            val canary = s.asrModel == AsrModel.CANARY_180M
+            val languages = if (canary) listOf("es", "en") else listOf("es", "en", "auto")
+            val language = if (canary && s.language == "auto") "es" else s.language
+            Choice("Idioma", languages, language, { it }) { v -> set { it.copy(language = v) } }
         }
         Toggle("Transcribir al terminar de grabar", s.autoTranscribe) { v -> set { it.copy(autoTranscribe = v) } }
         Toggle("Etiquetar sonidos sin voz", s.soundTags) { v -> set { it.copy(soundTags = v) } }
@@ -165,6 +181,7 @@ private val ThemeMode.label get() = when (this) {
     ThemeMode.DARK -> "Oscuro"
 }
 private val AsrModel.label get() = when (this) {
+    AsrModel.CANARY_180M -> "Canary"
     AsrModel.WHISPER_SMALL -> "Whisper small"
     AsrModel.PARAKEET_V3 -> "Parakeet v3"
 }

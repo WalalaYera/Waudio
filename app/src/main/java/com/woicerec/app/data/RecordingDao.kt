@@ -34,6 +34,9 @@ interface RecordingDao {
     @Insert
     suspend fun insertSegments(segments: List<Segment>)
 
+    @Query("SELECT filePath FROM recordings")
+    suspend fun filePaths(): List<String>
+
     @Insert
     suspend fun insertMarks(marks: List<Mark>)
 

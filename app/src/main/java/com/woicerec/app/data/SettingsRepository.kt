@@ -12,7 +12,19 @@ import kotlinx.coroutines.flow.map
 
 enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class AudioQuality { LOW, STANDARD, HIGH }
+/** [aacBitRate] solo se usa en M4A; WAV va sin comprimir. */
+enum class AudioQuality(val sampleRate: Int, val aacBitRate: Int) {
+    LOW(16_000, 32_000),
+    STANDARD(44_100, 96_000),
+    HIGH(48_000, 192_000);
+
+    fun megabytesPerHour(format: RecordFormat): Int {
+        val bitsPerSecond = if (format == RecordFormat.WAV) sampleRate * 16 else aacBitRate
+        return (bitsPerSecond / 8 * 3600L / 1_000_000).toInt()
+    }
+}
+
+enum class RecordFormat(val extension: String) { M4A("m4a"), WAV("wav") }
 
 /** [strength]: parte del ruido que se quita. "Suave" lo baja unos 10 dB y conserva algo del ambiente. */
 enum class NoiseLevel(val strength: Float) { OFF(0f), LIGHT(0.7f), STRONG(1f) }
@@ -25,18 +37,19 @@ enum class NoiseLevel(val strength: Float) { OFF(0f), LIGHT(0.7f), STRONG(1f) }
 enum class NoiseModel { FAST, QUALITY }
 
 /**
- * Modelo de transcripción. Medido en PC con 100 frases en español: Parakeet v3
- * comete cerca de la mitad de los errores de Whisper-small y es más rápido, pero
- * pesa más. Whisper-small sigue por defecto hasta medir Parakeet en teléfonos.
+ * Modelo de transcripción. Medido en PC con 100 frases en español, palabras erradas en
+ * audio limpio y con murmullo: Canary 4,4 y 13,7 %, Parakeet 2,9 y 11,8 %, Whisper-small
+ * 5,3 y 23,6 %. Canary es el más liviano y el que viene por defecto.
  */
-enum class AsrModel { WHISPER_SMALL, PARAKEET_V3 }
+enum class AsrModel { CANARY_180M, PARAKEET_V3, WHISPER_SMALL }
 
 data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,
     val fontScale: Float = 1f,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val quality: AudioQuality = AudioQuality.STANDARD,
-    val asrModel: AsrModel = AsrModel.WHISPER_SMALL,
+    val format: RecordFormat = RecordFormat.M4A,
+    val asrModel: AsrModel = AsrModel.CANARY_180M,
     val language: String = "es",
     val autoTranscribe: Boolean = true,
     val soundTags: Boolean = true,
@@ -55,6 +68,7 @@ class SettingsRepository(private val context: Context) {
         val fontScale = floatPreferencesKey("font_scale")
         val theme = stringPreferencesKey("theme")
         val quality = stringPreferencesKey("quality")
+        val format = stringPreferencesKey("record_format")
         val asrModel = stringPreferencesKey("asr_model")
         val language = stringPreferencesKey("language")
         val autoTranscribe = booleanPreferencesKey("auto_transcribe")
@@ -73,6 +87,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.fontScale] = s.fontScale
             prefs[Keys.theme] = s.theme.name
             prefs[Keys.quality] = s.quality.name
+            prefs[Keys.format] = s.format.name
             prefs[Keys.asrModel] = s.asrModel.name
             prefs[Keys.language] = s.language
             prefs[Keys.autoTranscribe] = s.autoTranscribe
@@ -90,6 +105,7 @@ class SettingsRepository(private val context: Context) {
             fontScale = this[Keys.fontScale] ?: d.fontScale,
             theme = enumOr(this[Keys.theme], d.theme),
             quality = enumOr(this[Keys.quality], d.quality),
+            format = enumOr(this[Keys.format], d.format),
             asrModel = enumOr(this[Keys.asrModel], d.asrModel),
             language = this[Keys.language] ?: d.language,
             autoTranscribe = this[Keys.autoTranscribe] ?: d.autoTranscribe,

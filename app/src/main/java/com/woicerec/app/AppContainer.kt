@@ -8,6 +8,7 @@ import com.woicerec.app.audio.AudioImporter
 import com.woicerec.app.audio.AudioPlayer
 import com.woicerec.app.audio.AudioRecorder
 import com.woicerec.app.audio.RecordingSession
+import com.woicerec.app.audio.WavFile
 import com.woicerec.app.data.AppDatabase
 import com.woicerec.app.data.Recording
 import com.woicerec.app.data.RecordingRepository
@@ -47,7 +48,7 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
 
     val session = RecordingSession(
         recorder = AudioRecorder(context),
-        quality = { settings.settings.first().quality },
+        settings = { settings.settings.first() },
         save = { file, durationMs, marks ->
             add("Grabación ${formatDate(System.currentTimeMillis())}", file, durationMs, marks)
         },
@@ -82,13 +83,33 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
         }
     }
 
+    /** Agrega a la biblioteca los WAV que quedaron a medias porque la app se cerró de golpe. */
+    suspend fun recoverRecordings() {
+        val now = System.currentTimeMillis()
+        val known = recordings.filePaths().toSet()
+        val files = File(context.filesDir, "recordings").listFiles().orEmpty()
+        for (file in files) {
+            val startedAt = RECORDED_WAV.matchEntire(file.name)?.groupValues?.get(1)?.toLongOrNull() ?: continue
+            // Una más nueva que esta búsqueda puede estar grabándose ahora.
+            if (startedAt >= now || file.absolutePath in known) continue
+            val durationMs = runCatching { WavFile.repair(file) }.getOrNull() ?: continue
+            add("Recuperada ${formatDate(startedAt)}", file, durationMs, createdAt = startedAt)
+        }
+    }
+
     /** Guarda en la biblioteca y, si el ajuste está activado, lanza la transcripción. */
-    private suspend fun add(title: String, file: File, durationMs: Long, marks: List<Long> = emptyList()): Long {
+    private suspend fun add(
+        title: String,
+        file: File,
+        durationMs: Long,
+        marks: List<Long> = emptyList(),
+        createdAt: Long = System.currentTimeMillis(),
+    ): Long {
         val id = recordings.add(
             Recording(
                 title = title,
                 filePath = file.absolutePath,
-                createdAt = System.currentTimeMillis(),
+                createdAt = createdAt,
                 durationMs = durationMs,
             ),
         )
@@ -103,4 +124,8 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
     }
 
     fun audioPlayer() = AudioPlayer(context) { SherpaNoiseSuppressor(context.assets, it) }
+
+    private companion object {
+        val RECORDED_WAV = Regex("""rec_(\d+)\.wav""")
+    }
 }
