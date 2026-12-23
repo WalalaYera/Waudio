@@ -36,10 +36,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -184,7 +184,7 @@ private fun InfoPage(page: Page) {
 /** El ícono de la app. Su lienzo tiene un margen que cada teléfono recorta: se ven 72 de 108. */
 @Composable
 private fun Logo() {
-    Box(Modifier.size(128.dp).background(Color.White, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(128.dp).background(colorResource(R.color.ic_launcher_background), RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(192.dp))
     }
 }

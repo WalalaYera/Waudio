@@ -143,7 +143,7 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
 - Movimiento: resortes en todo lo que se toca (`bouncy`). Sin vibración, porque se oiría en la grabación.
 - Transición entre pantallas: deslizar según el orden de la píldora, resorte de rigidez 400 (como KODA) y amortiguación 0,75 para un leve rebote.
-- Logo: una cuerda que vibra en W, verde con naranjo y amarillo sobre blanco. Lo genera `herramientas/logo.py`.
+- Logo: una sola cuerda sinusoidal que vibra en W y vuelve al reposo, con los colores de Bosque oscuro (decisión del usuario; el anterior, de tres cuerdas sobre blanco, no gustó). Lo genera `herramientas/logo.py`.
 - Patrones de fondo: los genera `herramientas/patrones.py`; ahí se explica cómo sumar uno. El texto que va directo sobre el fondo usa `onSurface`, no el gris: `DesignTest` revisa que se lea.
 - Piezas comunes en `ui/Components.kt`: `BigTitle`, `BouncyButton`, `CircleButton`, `ButtonGroup`, `GroupCard`.
 - Se usa Material 3 estable, sin Material Expressive, que pide compileSdk 37 y AGP 9.1.
