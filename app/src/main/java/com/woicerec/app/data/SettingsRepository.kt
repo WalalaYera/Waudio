@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** WALLPAPER usa los colores del fondo de pantalla (Android 12 o superior). */
-enum class AppPalette { CORAL, FOREST, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER }
+enum class AppPalette { FOREST, CORAL, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER }
 /** Fondo decorativo. HOLIDAYS es Navidad y Año Nuevo; PHOTO, una foto del usuario. */
 enum class AppBackdrop { NONE, HOLIDAYS, JAGUAR, CATS, DOGS, PHOTO }
 /** [aacBitRate] solo se usa en M4A; WAV va sin comprimir. */
@@ -51,7 +51,7 @@ data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,
     val fontScale: Float = 1f,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val palette: AppPalette = AppPalette.CORAL,
+    val palette: AppPalette = AppPalette.FOREST,
     /** Fondo negro puro con el tema oscuro. */
     val amoled: Boolean = false,
     val backdrop: AppBackdrop = AppBackdrop.NONE,

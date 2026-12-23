@@ -117,7 +117,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 |---|---|---|
 | Fuente, tamaño de letra y vista previa | ✅ | |
 | Tema sistema / claro / oscuro | ✅ | |
-| Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Coral por defecto |
+| Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Bosque por defecto y primera en la lista (hasta 0.14.2 era Coral; quien ya usaba la app conserva la suya) |
 | Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad deslizante | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
