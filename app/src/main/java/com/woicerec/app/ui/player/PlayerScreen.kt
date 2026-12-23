@@ -174,7 +174,6 @@ fun PlayerScreen(
                     Text(
                         formatDate(it.createdAt),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -197,7 +196,6 @@ fun PlayerScreen(
                                 status == AnalysisStatus.FAILED -> "No se pudo transcribir esta grabación."
                                 else -> "Esta grabación no está transcrita."
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (modelReady) {
                             Button(onClick = vm::analyze, modifier = Modifier.padding(top = 12.dp)) {
@@ -237,7 +235,7 @@ fun PlayerScreen(
 
 @Composable
 private fun Placeholder(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+    Text(text, modifier = Modifier.padding(24.dp))
 }
 
 private fun copyText(context: Context, text: String) {

@@ -1,6 +1,7 @@
 package com.woicerec.app.ui.onboarding
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -32,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
@@ -47,12 +52,13 @@ import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.ModelCard
 import kotlinx.coroutines.launch
 
-private data class Page(val icon: @Composable () -> Painter, val title: String, val points: List<String>)
+/** [icon] null muestra el logo de la app. */
+private data class Page(val icon: (@Composable () -> Painter)?, val title: String, val points: List<String>)
 
 private val pages = listOf(
     Page(
-        { painterResource(R.drawable.ic_mic) },
-        "Bienvenido a WoiceRec",
+        null,
+        "Bienvenido a Waudio",
         listOf(
             "Graba audio y lo convierte en texto, frase por frase.",
             "La divide en frases y te deja saltar a cualquier momento tocando una.",
@@ -149,7 +155,7 @@ private fun InfoPage(page: Page) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
+        if (page.icon == null) Logo() else Box(
             Modifier.size(112.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
@@ -172,6 +178,14 @@ private fun InfoPage(page: Page) {
                 modifier = Modifier.padding(vertical = 6.dp),
             )
         }
+    }
+}
+
+/** El ícono de la app. Su lienzo tiene un margen que cada teléfono recorta: se ven 72 de 108. */
+@Composable
+private fun Logo() {
+    Box(Modifier.size(128.dp).background(Color.White, RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(192.dp))
     }
 }
 

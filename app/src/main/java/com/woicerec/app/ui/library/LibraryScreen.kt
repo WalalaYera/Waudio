@@ -119,7 +119,6 @@ fun LibraryScreen(
                     } else {
                         "Nada coincide con la búsqueda."
                     },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
                 )

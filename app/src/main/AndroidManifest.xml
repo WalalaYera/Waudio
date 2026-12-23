@@ -34,7 +34,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Recibir audios y videos desde el menú Compartir de otras apps. -->
-            <intent-filter android:label="Transcribir con WoiceRec">
+            <intent-filter android:label="Transcribir con Waudio">
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />

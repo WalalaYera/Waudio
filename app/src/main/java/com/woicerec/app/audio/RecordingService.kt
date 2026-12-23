@@ -109,7 +109,7 @@ class RecordingService : Service() {
             .setContentTitle(if (paused) "Grabación en pausa" else "Grabando")
             .setContentText(
                 when (ui.marks.size) {
-                    0 -> "WoiceRec"
+                    0 -> "Waudio"
                     1 -> "1 marca"
                     else -> "${ui.marks.size} marcas"
                 },

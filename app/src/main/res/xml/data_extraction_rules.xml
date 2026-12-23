@@ -3,6 +3,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="recordings/" />
+        <exclude domain="file" path="backdrop/" />
         <exclude domain="file" path="models/" />
         <exclude domain="database" path="." />
     </cloud-backup>

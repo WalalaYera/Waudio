@@ -1,4 +1,4 @@
-# WoiceRec
+# Waudio
 
 Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases y permite reducir el ruido al reproducir.
 

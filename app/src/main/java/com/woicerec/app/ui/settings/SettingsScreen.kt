@@ -167,6 +167,7 @@ private fun appearance(s: AppSettings, set: SetSettings): List<SettingCard> = li
         Toggle("Negro AMOLED", "Fondo negro puro cuando el tema es oscuro.", s.amoled) { v -> set { it.copy(amoled = v) } }
     },
     { Palettes(s) { v -> set { it.copy(palette = v) } } },
+    { BackdropCard(s, set) },
     {
         // "Redondeada" se veía igual que la normal.
         val fonts = TranscriptFont.entries - TranscriptFont.ROUNDED
@@ -312,7 +313,7 @@ internal fun Note(text: String) {
 }
 
 @Composable
-private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     CardTitle(title)
     ButtonGroup(options.map { o -> GroupButton(label(o), o == selected, { onSelect(o) }) }, Modifier.padding(top = 12.dp))
 }

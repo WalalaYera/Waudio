@@ -14,6 +14,9 @@ enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** WALLPAPER usa los colores del fondo de pantalla (Android 12 o superior). */
 enum class AppPalette { CORAL, FOREST, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER }
+/** Fondo decorativo. HOLIDAYS es Navidad y Año Nuevo; PHOTO, una foto del usuario. */
+enum class AppBackdrop { NONE, HOLIDAYS, JAGUAR, CATS, DOGS, PHOTO }
+enum class BackdropStrength { SOFT, MEDIUM, STRONG }
 /** [aacBitRate] solo se usa en M4A; WAV va sin comprimir. */
 enum class AudioQuality(val sampleRate: Int, val aacBitRate: Int) {
     LOW(16_000, 32_000),
@@ -52,6 +55,10 @@ data class AppSettings(
     val palette: AppPalette = AppPalette.CORAL,
     /** Fondo negro puro con el tema oscuro. */
     val amoled: Boolean = false,
+    val backdrop: AppBackdrop = AppBackdrop.NONE,
+    val backdropStrength: BackdropStrength = BackdropStrength.MEDIUM,
+    /** Nombre del archivo que guarda [BackdropPhoto]. */
+    val backdropPhoto: String? = null,
     val quality: AudioQuality = AudioQuality.STANDARD,
     val format: RecordFormat = RecordFormat.M4A,
     val asrModel: AsrModel = AsrModel.CANARY_180M,
@@ -74,6 +81,9 @@ class SettingsRepository(private val context: Context) {
         val theme = stringPreferencesKey("theme")
         val palette = stringPreferencesKey("palette")
         val amoled = booleanPreferencesKey("amoled")
+        val backdrop = stringPreferencesKey("backdrop")
+        val backdropStrength = stringPreferencesKey("backdrop_strength")
+        val backdropPhoto = stringPreferencesKey("backdrop_photo")
         val quality = stringPreferencesKey("quality")
         val format = stringPreferencesKey("record_format")
         val asrModel = stringPreferencesKey("asr_model")
@@ -95,6 +105,9 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.theme] = s.theme.name
             prefs[Keys.palette] = s.palette.name
             prefs[Keys.amoled] = s.amoled
+            prefs[Keys.backdrop] = s.backdrop.name
+            prefs[Keys.backdropStrength] = s.backdropStrength.name
+            if (s.backdropPhoto != null) prefs[Keys.backdropPhoto] = s.backdropPhoto else prefs.remove(Keys.backdropPhoto)
             prefs[Keys.quality] = s.quality.name
             prefs[Keys.format] = s.format.name
             prefs[Keys.asrModel] = s.asrModel.name
@@ -115,6 +128,9 @@ class SettingsRepository(private val context: Context) {
             theme = enumOr(this[Keys.theme], d.theme),
             palette = enumOr(this[Keys.palette], d.palette),
             amoled = this[Keys.amoled] ?: d.amoled,
+            backdrop = enumOr(this[Keys.backdrop], d.backdrop),
+            backdropStrength = enumOr(this[Keys.backdropStrength], d.backdropStrength),
+            backdropPhoto = this[Keys.backdropPhoto],
             quality = enumOr(this[Keys.quality], d.quality),
             format = enumOr(this[Keys.format], d.format),
             asrModel = enumOr(this[Keys.asrModel], d.asrModel),

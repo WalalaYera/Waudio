@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import com.woicerec.app.ui.onboarding.OnboardingScreen
+import com.woicerec.app.ui.Backdrop
 import com.woicerec.app.ui.WoiceRecNavHost
 import com.woicerec.app.ui.theme.WoiceRecTheme
 import com.woicerec.app.ui.theme.isDark
@@ -46,7 +47,12 @@ class MainActivity : ComponentActivity() {
             }
             WoiceRecTheme(s) {
                 Surface(Modifier.fillMaxSize()) {
-                    if (s.onboardingDone) WoiceRecNavHost() else OnboardingScreen()
+                    if (s.onboardingDone) {
+                        Backdrop(s.backdrop, s.backdropStrength, s.backdropPhoto, Modifier.fillMaxSize())
+                        WoiceRecNavHost()
+                    } else {
+                        OnboardingScreen()
+                    }
                 }
             }
         }

@@ -1,12 +1,10 @@
 package com.woicerec.app.ui.player
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -65,7 +63,9 @@ fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, marks:
             stateDescription = "${formatDuration(positionMs)} de ${formatDuration(durationMs)}"
         },
         thumb = {
-            Box(Modifier.size(width = 6.dp, height = 36.dp).background(ink, RoundedCornerShape(3.dp)))
+            // Invisible: la barra se dibuja junto con la línea para que siempre calcen. Material
+            // reserva 20 dp de ancho, y una más angosta quedaba corrida a la izquierda.
+            Spacer(Modifier.size(width = 20.dp, height = 36.dp))
         },
         track = {
             Canvas(Modifier.fillMaxWidth().height(36.dp)) {
@@ -102,6 +102,8 @@ fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, marks:
                     val r = 3.5.dp.toPx()
                     drawCircle(ink, r, Offset((size.width * m.positionMs / total).coerceIn(r, size.width - r), r))
                 }
+                val half = 3.dp.toPx()
+                drawRoundRect(ink, Offset(playedX - half, 0f), Size(2 * half, size.height), CornerRadius(half))
             }
         },
     )

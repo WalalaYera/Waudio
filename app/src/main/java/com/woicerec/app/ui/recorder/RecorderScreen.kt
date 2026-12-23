@@ -103,7 +103,6 @@ fun RecorderScreen(
                 )
                 Text(
                     if (recording) "Grabando" else "En pausa",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -150,7 +149,6 @@ fun RecorderScreen(
                     Text(
                         "Puedes bloquear el teléfono: la grabación sigue.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 } else {

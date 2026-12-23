@@ -1,11 +1,15 @@
 package com.woicerec.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +42,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -69,6 +75,21 @@ private object Routes {
     fun settings(page: SettingsPage) = "settings/${page.name}"
 }
 
+/** Posición de cada pantalla, de izquierda a derecha, en el mismo orden de la píldora. */
+private fun position(route: String?) = when (route) {
+    Routes.LIBRARY -> 0
+    Routes.RECORDER -> 1
+    Routes.SETTINGS -> 2
+    else -> 3
+}
+
+/** 1 si la pantalla nueva entra desde la derecha y -1 si entra desde la izquierda. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.side(): Int =
+    if (position(targetState.destination.route) >= position(initialState.destination.route)) 1 else -1
+
+/** Las dos pantallas se mueven juntas; al llegar se pasan un poco y vuelven. */
+private val SlideSpring = spring(dampingRatio = 0.75f, stiffness = 400f, visibilityThreshold = IntOffset.VisibilityThreshold)
+
 /** Alto de la píldora más su margen: lo que las listas dejan libre abajo. */
 private val NavSpace = 116.dp
 
@@ -95,7 +116,13 @@ fun WoiceRecNavHost() {
     )
 
     Box(Modifier.fillMaxSize()) {
-        NavHost(nav, startDestination = Routes.LIBRARY, modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            nav,
+            startDestination = Routes.LIBRARY,
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { slideInHorizontally(SlideSpring) { it * side() } },
+            exitTransition = { slideOutHorizontally(SlideSpring) { -it * side() } },
+        ) {
             composable(Routes.LIBRARY) {
                 LibraryScreen(padding, onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) })
             }

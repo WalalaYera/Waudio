@@ -3,6 +3,7 @@ package com.woicerec.app.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.woicerec.app.data.AppPalette
+import com.woicerec.app.data.BackdropStrength
 import com.woicerec.app.ui.recorder.loudness
 import com.woicerec.app.ui.recorder.markRows
 import com.woicerec.app.ui.recorder.waveShape
@@ -38,6 +39,29 @@ class DesignTest {
                 for ((where, c) in pairs) {
                     val r = contrast(c.first, c.second)
                     assertTrue("$p $name $where: $r", r >= 4.5f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `los titulos se leen sobre cualquier fondo decorativo`() {
+        fun over(top: Color, alpha: Float, under: Color) = Color(
+            top.red * alpha + under.red * (1 - alpha),
+            top.green * alpha + under.green * (1 - alpha),
+            top.blue * alpha + under.blue * (1 - alpha),
+        )
+        for (p in AppPalette.entries) {
+            val dark = paletteScheme(p, dark = true)
+            for (s in listOf(paletteScheme(p, dark = false), dark, dark.toAmoled())) {
+                for (strength in BackdropStrength.entries) {
+                    // Los peores casos: una foto toda blanca, una toda negra y el trazo de un patrón.
+                    val backs = listOf(Color.White, Color.Black).map { over(s.surface, strength.photoVeil, it) } +
+                        over(s.primary, strength.patternAlpha, s.surface)
+                    for (back in backs) {
+                        val r = contrast(s.onSurface, back)
+                        assertTrue("$p $strength: $r", r >= 4.5f)
+                    }
                 }
             }
         }

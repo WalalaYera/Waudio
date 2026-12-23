@@ -11,6 +11,7 @@ import com.woicerec.app.audio.RecordingSession
 import com.woicerec.app.audio.VoiceMonitor
 import com.woicerec.app.audio.WavFile
 import com.woicerec.app.data.AppDatabase
+import com.woicerec.app.data.BackdropPhoto
 import com.woicerec.app.data.Recording
 import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.data.SettingsRepository
@@ -58,6 +59,7 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
 
     val voiceMonitor = VoiceMonitor(context.assets)
     val updater = AppUpdater(context)
+    val backdropPhoto = BackdropPhoto(context)
 
     /** Agrega audios de otras apps a la biblioteca y los transcribe. Sigue aunque se cierre la pantalla. */
     fun importAudio(uris: List<Uri>) {

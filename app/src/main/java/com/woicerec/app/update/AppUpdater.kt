@@ -65,7 +65,7 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
         attempt {
             dir.deleteRecursively()
             dir.mkdirs()
-            val apk = File(dir, "WoiceRec-${release.version}.apk")
+            val apk = File(dir, "Waudio-${release.version}.apk")
             val digest = MessageDigest.getInstance("SHA-256")
             var done = 0L
             open(release.url).inputStream.use { input ->
@@ -139,7 +139,7 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
             connectTimeout = 15_000
             readTimeout = 30_000
             // Sin esto, Android envía el modelo del teléfono.
-            setRequestProperty("User-Agent", "WoiceRec")
+            setRequestProperty("User-Agent", "Waudio")
         }
         val code = conn.responseCode
         if (code != HttpURLConnection.HTTP_OK) {

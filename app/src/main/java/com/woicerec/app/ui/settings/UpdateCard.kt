@@ -45,7 +45,7 @@ internal fun UpdateCard() {
                 Note("Descargando la versión ${s.release.version}… ${(s.progress * 100).toInt()}%")
             }
             is UpdateState.Ready -> if (recording.state == RecState.IDLE) {
-                Note("Android te pedirá confirmar. La primera vez también pide permiso para instalar desde WoiceRec.")
+                Note("Android te pedirá confirmar. La primera vez también pide permiso para instalar desde Waudio.")
                 Action("Instalar la versión ${s.release.version}", updater::install)
             } else {
                 // Instalar cierra la app y cortaría la grabación.

@@ -1,4 +1,6 @@
-# WoiceRec
+# Waudio
+
+Se llamaba WoiceRec hasta 0.13.0. El paquete `com.woicerec.app`, el repo y los nombres internos no cambian: si cambiara el paquete, Android la instalaría como otra app y se perderían las grabaciones y las actualizaciones.
 
 Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos y actualizaciones.
 
@@ -116,6 +118,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Fuente, tamaño de letra y vista previa | ✅ | |
 | Tema sistema / claro / oscuro | ✅ | |
 | Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Coral por defecto |
+| Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
 | Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón y verifica el SHA-256. Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
@@ -139,6 +142,9 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - Formas: 8, 12, 20, 28 y 36 dp. Las listas son grupos de tarjetas (`groupShape`) separadas por 3 dp.
 - Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
 - Movimiento: resortes en todo lo que se toca (`bouncy`). Sin vibración, porque se oiría en la grabación.
+- Transición entre pantallas: deslizar según el orden de la píldora, resorte de rigidez 400 (como KODA) y amortiguación 0,75 para un leve rebote.
+- Logo: una cuerda que vibra en W, verde con naranjo y amarillo sobre blanco. Lo genera `herramientas/logo.py`.
+- Patrones de fondo: los genera `herramientas/patrones.py`; ahí se explica cómo sumar uno. El texto que va directo sobre el fondo usa `onSurface`, no el gris: `DesignTest` revisa que se lea.
 - Piezas comunes en `ui/Components.kt`: `BigTitle`, `BouncyButton`, `CircleButton`, `ButtonGroup`, `GroupCard`.
 - Se usa Material 3 estable, sin Material Expressive, que pide compileSdk 37 y AGP 9.1.
 
