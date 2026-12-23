@@ -184,8 +184,8 @@ private fun InfoPage(page: Page) {
 /** El ícono de la app. Su lienzo tiene un margen que cada teléfono recorta: se ven 72 de 108. */
 @Composable
 private fun Logo() {
-    Box(Modifier.size(128.dp).background(colorResource(R.color.ic_launcher_background), RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(192.dp))
+    Box(Modifier.size(128.dp).background(colorResource(R.color.logo_fondo), RoundedCornerShape(32.dp)).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.logo_cuerda), null, Modifier.requiredSize(192.dp))
     }
 }
 

@@ -1,10 +1,10 @@
-"""Genera el logo: una cuerda que vibra y dibuja una W (res/drawable/ic_launcher_*.xml).
+"""Genera el logo: una cuerda que vibra y dibuja una W (res/drawable/logo_*.xml).
 
 El lienzo de un ícono adaptable mide 108 x 108 y cada teléfono recorta la forma que use:
 cuadrado redondeado, círculo u otra. Solo se ve el cuadro central de 72 x 72.
 
 Los colores son los de la paleta Bosque en modo oscuro (ui/theme/Palette.kt): la cuerda usa
-`primary` y el fondo, `surface`, que está en res/values/colors.xml como ic_launcher_background.
+`primary` y el fondo, `surface`, que está en res/values/colors.xml como logo_fondo.
 """
 import math
 from pathlib import Path
@@ -42,6 +42,6 @@ def vector(nombre, color):
         encoding="utf-8", newline="\n")
 
 
-vector("ic_launcher_foreground", VERDE)
+vector("logo_cuerda", VERDE)
 # Para los íconos temáticos de Android 13, que ponen su propio color.
-vector("ic_launcher_monochrome", "#000000")
+vector("logo_monocromo", "#000000")
