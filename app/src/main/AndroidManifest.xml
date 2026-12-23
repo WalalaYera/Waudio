@@ -28,6 +28,7 @@
         android:theme="@style/Theme.WoiceRec">
         <activity
             android:name=".AppActivity"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true"
             android:theme="@style/Theme.WoiceRec">
             <!-- Recibir audios y videos desde el menú Compartir de otras apps. -->

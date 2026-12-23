@@ -58,6 +58,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Reproducir con la pantalla apagada o en otra app, con −5 s, pausa y +5 s | ✅ | `audio/PlaybackService.kt` con `MediaSession`; también en la pantalla de bloqueo y audífonos. Desde Android 13 el sistema dibuja los controles y saca los colores de la portada, por eso la portada usa la paleta. En pausa se cierra a los 10 min; al salir del reproductor se detiene |
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
+| Buscar en la transcripción abierta, como en un PDF | ✅ | Lupa del encabezado; `ui/player/PlayerSearch.kt` y `TextSearch.allMatches`. Resalta todo, cuenta y salta con flechas, sin distinguir tildes. No mueve el audio: para escuchar se toca la frase. Una expresión partida entre dos burbujas no se encuentra |
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
 | ~~Pestaña Sonidos~~ | ❌ | Quitada en 0.12.0 (aprobado por el usuario): estaba siempre vacía |
 | "Solo voz": saltar los tramos sin voz | ✅ | |

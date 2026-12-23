@@ -98,6 +98,7 @@ Hay tres modelos para elegir. Se usan en su versión comprimida (int8):
 | Línea de tiempo | Muestra en color los tramos con voz y en gris los silencios |
 | Solo voz | Salta los tramos en los que no se detectó voz |
 | Reducir ruido (suave o fuerte) | [GTCRN](https://github.com/Xiaobin-Rong/gtcrn) (rápido) o [DPDFNet2](https://github.com/ceva-ip/DPDFNet) (mayor calidad) estiman el ruido y lo restan mientras suena. El archivo no se modifica |
+| Buscar palabras en la transcripción abierta | Resalta las coincidencias y salta entre ellas, sin distinguir tildes |
 | Velocidad de 0,75× a 2× | Reproductor Media3 |
 | Seguir con la pantalla apagada | Servicio en primer plano, con controles en las notificaciones y la pantalla de bloqueo: pausar y saltar 5 s |
 | Búsqueda | Revisa títulos y transcripciones sin distinguir tildes, y abre el audio en la frase encontrada |

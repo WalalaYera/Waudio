@@ -7,6 +7,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,6 +48,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -55,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,11 +78,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.woicerec.app.R
 import com.woicerec.app.data.AnalysisStatus
+import com.woicerec.app.data.IndexedText
 import com.woicerec.app.data.Mark
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
+import com.woicerec.app.data.TextMatch
+import com.woicerec.app.data.TextSearch
 import com.woicerec.app.export.TranscriptSharer
 import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
@@ -154,8 +165,36 @@ fun PlayerScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
+    val segments = rec?.segments.orEmpty()
+    val shown = remember(segments) { segments.filter { it.kind == SegmentKind.SPEECH } }
+    val listState = rememberLazyListState()
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    /** Frase que se veía al abrir la búsqueda: se empieza desde ahí y no desde el principio. */
+    var searchFrom by rememberSaveable { mutableIntStateOf(0) }
+    val searchable = rec?.recording?.status == AnalysisStatus.DONE && shown.isNotEmpty()
+    val searching = searchOpen && searchable
+    val indexed = remember(shown, searching) { if (searching) shown.map { IndexedText(it.text) } else emptyList() }
+    val matches = remember(indexed, query) { TextSearch.allMatches(indexed, query) }
+    // Corregir una frase puede dejar menos coincidencias.
+    val currentMatch = matches.getOrNull(chosen.coerceAtMost(matches.lastIndex))
+    LaunchedEffect(currentMatch) { currentMatch?.let { listState.animateScrollToItem(it.phrase) } }
+
+    Column(Modifier.fillMaxSize().then(if (searching) Modifier.imePadding() else Modifier)) {
+        if (searching) {
+            TranscriptSearchBar(
+                query = query,
+                current = matches.indexOf(currentMatch),
+                total = matches.size,
+                onQuery = { text ->
+                    query = text
+                    chosen = TextSearch.allMatches(indexed, text).indexOfFirst { it.phrase >= searchFrom }.coerceAtLeast(0)
+                },
+                onStep = { step -> chosen = (matches.indexOf(currentMatch) + step).mod(matches.size) },
+                onClose = { searchOpen = false; query = ""; chosen = 0 },
+            )
+        } else Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -177,11 +216,15 @@ fun PlayerScreen(
                     )
                 }
             }
+            if (searchable) {
+                CircleButton(
+                    "Buscar en la transcripción",
+                    { searchFrom = listState.firstVisibleItemIndex; searchOpen = true },
+                ) { Icon(Icons.Filled.Search, null) }
+            }
             CircleButton("Más opciones", { menu = true }) { Icon(Icons.Filled.MoreVert, null) }
         }
 
-        val segments = rec?.segments.orEmpty()
-        val shown = segments.filter { it.kind == SegmentKind.SPEECH }
         Column(Modifier.weight(1f)) {
             val status = rec?.recording?.status
             val modelReady = modelState is ModelState.Ready
@@ -208,6 +251,11 @@ fun PlayerScreen(
                 else -> Transcript(
                     title = title,
                     segments = shown,
+                    listState = listState,
+                    // Al buscar manda la coincidencia: seguir el audio la sacaría de la pantalla.
+                    follow = !searching,
+                    matches = matches,
+                    currentMatch = currentMatch,
                     positionMs = ui.positionMs,
                     fontFamily = settings.font.toFamily(),
                     fontScale = settings.fontScale,
@@ -217,7 +265,9 @@ fun PlayerScreen(
             }
         }
 
-        Controls(
+        // Con el teclado abierto no caben los controles y la transcripción a la vez.
+        val typing = searching && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (!typing) Controls(
             ui = ui,
             segments = segments,
             marks = rec?.marks.orEmpty(),
@@ -284,16 +334,21 @@ private fun Marks(marks: List<Mark>, onSeek: (Long) -> Unit) {
 private fun Transcript(
     title: String,
     segments: List<Segment>,
+    listState: LazyListState,
+    /** Desplazarse sola hasta la frase que suena. */
+    follow: Boolean,
+    matches: List<TextMatch>,
+    currentMatch: TextMatch?,
     positionMs: Long,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
     onEdit: (Long, String) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val byPhrase = remember(matches) { matches.groupBy { it.phrase } }
     val currentIndex = segments.indexOfFirst { positionMs in it.startMs until it.endMs }
     LaunchedEffect(currentIndex) {
-        if (currentIndex >= 0) listState.animateScrollToItem(currentIndex)
+        if (follow && currentIndex >= 0) listState.animateScrollToItem(currentIndex)
     }
     LazyColumn(
         state = listState,
@@ -302,7 +357,7 @@ private fun Transcript(
     ) {
         itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
             val active = i == currentIndex
-            Bubble(title, seg, active, fontFamily, fontScale, onSeek, onEdit)
+            Bubble(title, seg, highlight(seg.text, byPhrase[i].orEmpty(), currentMatch, active), active, fontFamily, fontScale, onSeek, onEdit)
         }
     }
 }
@@ -312,6 +367,7 @@ private fun Transcript(
 private fun Bubble(
     title: String,
     seg: Segment,
+    text: AnnotatedString,
     active: Boolean,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
@@ -344,7 +400,7 @@ private fun Bubble(
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             Text(
-                seg.text,
+                text,
                 color = ink,
                 fontFamily = fontFamily,
                 fontSize = (16 * fontScale).sp,
