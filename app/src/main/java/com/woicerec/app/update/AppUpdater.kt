@@ -155,7 +155,7 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
         private const val TAG = "AppUpdater"
 
         /** Debe ser un repositorio público: la app no lleva ninguna clave de GitHub. */
-        private const val RELEASES_URL = "https://api.github.com/repos/WalalaYera/WoiceRec/releases?per_page=10"
+        private const val RELEASES_URL = "https://api.github.com/repos/WalalaYera/Waudio/releases?per_page=10"
     }
 }
 

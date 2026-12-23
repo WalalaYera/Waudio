@@ -1,12 +1,12 @@
 # Waudio
 
-Se llamaba WoiceRec hasta 0.13.0. El paquete `com.woicerec.app`, el repo y los nombres internos no cambian: si cambiara el paquete, Android la instalaría como otra app y se perderían las grabaciones y las actualizaciones.
+Se llamaba WoiceRec hasta 0.13.0. El repo también se renombró; GitHub redirige la dirección anterior, que usan 0.13.0 y 0.14.0 para actualizarse, así que no hay que crear otro repo llamado WoiceRec. El paquete `com.woicerec.app` y los nombres internos no cambian: si cambiara el paquete, Android la instalaría como otra app y se perderían las grabaciones y las actualizaciones.
 
 Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos y actualizaciones.
 
 - Estado del arte y matrices de selección: https://claude.ai/artifact/THVN1XBsJNzgEr66WxWtPn
 - Maqueta interactiva (primera versión): https://claude.ai/artifact/JjPD3bedpmXYepFHVJw4q7
-- Releases de prueba (APK arm64): https://github.com/WalalaYera/WoiceRec/releases
+- Releases de prueba (APK arm64): https://github.com/WalalaYera/Waudio/releases
 
 ## Estado de las funciones
 
