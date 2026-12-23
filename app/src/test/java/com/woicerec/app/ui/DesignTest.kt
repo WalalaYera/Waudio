@@ -1,16 +1,23 @@
 package com.woicerec.app.ui
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.woicerec.app.data.AppPalette
+import com.woicerec.app.data.Tone
+import com.woicerec.app.logo.LogoIcon
 import com.woicerec.app.ui.recorder.loudness
 import com.woicerec.app.ui.recorder.markRows
 import com.woicerec.app.ui.recorder.waveShape
 import com.woicerec.app.ui.theme.oklch
 import com.woicerec.app.ui.theme.paletteScheme
 import com.woicerec.app.ui.theme.toAmoled
+import com.woicerec.app.ui.theme.toColor
+import com.woicerec.app.ui.theme.toTone
+import java.io.File
 import kotlin.math.PI
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,11 +28,21 @@ class DesignTest {
         return (hi + 0.05f) / (lo + 0.05f)
     }
 
+    /** Las paletas de la app y una muestra amplia de las que puede armar el usuario. */
+    private fun schemes(dark: Boolean): Map<String, ColorScheme> {
+        val own = (0..345 step 15).flatMap { hue ->
+            listOf(0f, 0.5f, 1f).map { vivid ->
+                val accent = Tone((hue + 105f) % 360, vivid)
+                "propia $hue $vivid" to paletteScheme(Tone(hue.toFloat(), vivid), accent, dark)
+            }
+        }
+        return AppPalette.entries.associate { it.name to paletteScheme(it, dark) } + own
+    }
+
     @Test
     fun `el texto se lee en todas las paletas`() {
-        for (p in AppPalette.entries) {
-            val light = paletteScheme(p, dark = false)
-            val dark = paletteScheme(p, dark = true)
+        for ((p, light) in schemes(dark = false)) {
+            val dark = schemes(dark = true).getValue(p)
             for ((name, s) in listOf("claro" to light, "oscuro" to dark, "amoled" to dark.toAmoled())) {
                 val pairs = mapOf(
                     "fondo" to (s.onSurface to s.surface),
@@ -39,6 +56,9 @@ class DesignTest {
                     val r = contrast(c.first, c.second)
                     assertTrue("$p $name $where: $r", r >= 4.5f)
                 }
+                // No es texto: ondas, línea de tiempo y corazón.
+                val r = contrast(s.secondary, s.surfaceContainer)
+                assertTrue("$p $name detalles: $r", r >= 3f)
             }
         }
     }
@@ -50,9 +70,9 @@ class DesignTest {
             top.green * alpha + under.green * (1 - alpha),
             top.blue * alpha + under.blue * (1 - alpha),
         )
-        for (p in AppPalette.entries) {
-            val dark = paletteScheme(p, dark = true)
-            for (s in listOf(paletteScheme(p, dark = false), dark, dark.toAmoled())) {
+        for ((p, light) in schemes(dark = false)) {
+            val dark = schemes(dark = true).getValue(p)
+            for (s in listOf(light, dark, dark.toAmoled())) {
                 for (strength in listOf(0f, 0.5f, 1f)) {
                     // Los peores casos: una foto toda blanca, una toda negra y el trazo de un patrón.
                     val backs = listOf(Color.White, Color.Black).map { over(s.surface, photoVeil(strength), it) } +
@@ -63,6 +83,40 @@ class DesignTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun `un color elegido se guarda y se recupera`() {
+        val tone = Tone(55.5f, 0.6f, 0.77f)
+        assertEquals(tone, Tone.decode(tone.encode()))
+        assertEquals(Tone(360f, 0f, 1f), Tone.decode("999;-1;3"))
+        for (bad in listOf(null, "", "1;2", "a;b;c", "NaN;1;1")) assertNull(Tone.decode(bad))
+        val back = tone.toColor().toTone()
+        assertEquals(tone.hue, back.hue, 1f)
+        assertEquals(tone.vivid, back.vivid, 0.02f)
+        assertEquals(tone.light, back.light, 0.01f)
+    }
+
+    @Test
+    fun `cada logo tiene su alias y se distingue del fondo`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val aliases = Regex("<activity-alias\\s+android:name=\"\\.(\\w+)\"\\s+android:enabled=\"(\\w+)\"").findAll(manifest)
+            .map { it.groupValues[1] to it.groupValues[2] }.toList()
+        // Si falta un alias ya publicado, quien lo eligió se queda sin ícono para abrir la app.
+        val published = listOf(
+            "MainActivity", "LogoBosqueNaranjo", "LogoCoral", "LogoOceanoCoral", "LogoIndigoAmbar",
+            "LogoCiruelaMenta", "LogoGrafito", "LogoNegroVerde", "LogoClaro",
+        )
+        assertTrue(aliases.map { it.first }.containsAll(published))
+        assertEquals(listOf("MainActivity"), aliases.filter { it.second == "true" }.map { it.first })
+        assertEquals(aliases.map { it.first }.toSet(), LogoIcon.entries.map { it.alias }.toSet())
+
+        val colors = Regex("name=\"(\\w+)\">#(\\w{6})<").findAll(File("src/main/res/values/logo.xml").readText())
+            .associate { it.groupValues[1] to Color(0xFF000000 or it.groupValues[2].toLong(16)) }
+        for ((name, back) in colors.filterKeys { it.startsWith("logo_fondo") }) {
+            val r = contrast(back, colors.getValue(name.replace("fondo", "color")))
+            assertTrue("$name: $r", r >= 3f)
         }
     }
 

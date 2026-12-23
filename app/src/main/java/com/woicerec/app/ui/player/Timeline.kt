@@ -49,7 +49,7 @@ fun speechSpans(segments: List<Segment>, maxGapMs: Long = 500): List<TimeSpan> {
 @Composable
 fun Timeline(positionMs: Long, durationMs: Long, segments: List<Segment>, marks: List<Mark>, onSeek: (Long) -> Unit) {
     val spans = remember(segments) { speechSpans(segments) }
-    val voice = MaterialTheme.colorScheme.primary
+    val voice = MaterialTheme.colorScheme.secondary
     val silence = MaterialTheme.colorScheme.onSurfaceVariant
     val ink = MaterialTheme.colorScheme.onSurface
     val total = durationMs.coerceAtLeast(1).toFloat()

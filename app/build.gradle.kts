@@ -36,8 +36,8 @@ android {
         applicationId = "com.woicerec.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.14.6"
+        versionCode = 21
+        versionName = "0.15.0"
     }
 
     buildTypes {

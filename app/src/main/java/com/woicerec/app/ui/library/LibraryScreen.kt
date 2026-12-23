@@ -202,7 +202,7 @@ private fun RecordingRow(
                             Icon(
                                 Icons.Filled.Favorite,
                                 contentDescription = "Favorita",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.padding(start = 8.dp).size(16.dp),
                             )
                         }

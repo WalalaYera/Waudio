@@ -26,13 +26,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WoiceRec">
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:theme="@style/Theme.WoiceRec">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Recibir audios y videos desde el menú Compartir de otras apps. -->
             <intent-filter android:label="Transcribir con Waudio">
                 <action android:name="android.intent.action.SEND" />
@@ -43,6 +39,110 @@
                 <data android:mimeType="application/ogg" />
             </intent-filter>
         </activity>
+        <!--
+            Un alias por ícono; solo uno está activo (ver LogoIcon.kt). No quitar ni renombrar ninguno:
+            quien lo tenga elegido se quedaría sin ícono para abrir la app. ".MainActivity" es el nombre
+            que tenía la pantalla hasta 0.14.6, y así se conserva el ícono en la pantalla de inicio.
+        -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/logo_app"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoBosqueNaranjo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_bosque_naranjo"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoCoral"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_coral"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoOceanoCoral"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_oceano_coral"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoIndigoAmbar"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_indigo_ambar"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoCiruelaMenta"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_ciruela_menta"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoGrafito"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_grafito"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoNegroVerde"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_negro_verde"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LogoClaro"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_claro"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <service
             android:name=".audio.RecordingService"
             android:exported="false"

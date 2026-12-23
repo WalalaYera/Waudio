@@ -91,7 +91,7 @@ fun RecordButton(state: RecState, level: Float, voice: Boolean?, onClick: () -> 
         waves = Waves()
     }
 
-    val color = MaterialTheme.colorScheme.primary
+    val color = MaterialTheme.colorScheme.secondary
     val path = remember { Path() }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // En pantallas bajas todo se achica junto, sin que el botón quede difícil de tocar.

@@ -56,12 +56,12 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
-fun colorSchemeFor(context: Context, palette: AppPalette, dark: Boolean): ColorScheme =
-    if (palette == AppPalette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+fun colorSchemeFor(context: Context, s: AppSettings, dark: Boolean): ColorScheme = when {
+    s.palette == AppPalette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        paletteScheme(palette, dark)
-    }
+    s.palette == AppPalette.CUSTOM -> paletteScheme(s.customMain, s.customAccent, dark)
+    else -> paletteScheme(s.palette, dark)
+}
 
 @Composable
 fun WoiceRecTheme(settings: AppSettings, content: @Composable () -> Unit) {
@@ -69,8 +69,10 @@ fun WoiceRecTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val context = LocalContext.current
     // La configuración cambia, entre otras cosas, cuando cambia el fondo de pantalla.
     val configuration = LocalConfiguration.current
-    val colors = remember(settings.palette, settings.amoled, dark, configuration) {
-        val base = colorSchemeFor(context, settings.palette, dark)
+    val colors = remember(
+        settings.palette, settings.customMain, settings.customAccent, settings.amoled, dark, configuration,
+    ) {
+        val base = colorSchemeFor(context, settings, dark)
         if (dark && settings.amoled) base.toAmoled() else base
     }
     MaterialTheme(colorScheme = colors, shapes = AppShapes, typography = AppTypography, content = content)

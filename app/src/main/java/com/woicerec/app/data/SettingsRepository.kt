@@ -12,8 +12,15 @@ import kotlinx.coroutines.flow.map
 
 enum class TranscriptFont { SANS, SERIF, MONO, ROUNDED }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-/** WALLPAPER usa los colores del fondo de pantalla (Android 12 o superior). */
-enum class AppPalette { FOREST, CORAL, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER }
+/**
+ * Paletas de uno y de dos colores. WALLPAPER usa los del fondo de pantalla (Android 12 o superior)
+ * y CUSTOM, los que eligió el usuario.
+ */
+enum class AppPalette {
+    FOREST, CORAL, OCEAN, INDIGO, PLUM, GRAPHITE, WALLPAPER,
+    FOREST_ORANGE, OCEAN_CORAL, INDIGO_AMBER, PLUM_MINT, WINE_GOLD, GRAPHITE_TURQUOISE,
+    CUSTOM,
+}
 /** Fondo decorativo. HOLIDAYS es Navidad y Año Nuevo; PHOTO, una foto del usuario. */
 enum class AppBackdrop { NONE, HOLIDAYS, JAGUAR, CATS, DOGS, PHOTO }
 /** [aacBitRate] solo se usa en M4A; WAV va sin comprimir. */
@@ -52,6 +59,12 @@ data class AppSettings(
     val fontScale: Float = 1f,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val palette: AppPalette = AppPalette.FOREST,
+    /** Colores de [AppPalette.CUSTOM]. Su claridad no se usa. */
+    val customMain: Tone = Tone(155f, 0.75f),
+    val customAccent: Tone = Tone(55f, 1f),
+    /** Colores del logo para el acceso en la pantalla de inicio. */
+    val logoBack: Tone = Tone(155f, 0.24f, 0.32f),
+    val logoString: Tone = Tone(55f, 0.6f, 0.77f),
     /** Fondo negro puro con el tema oscuro. */
     val amoled: Boolean = false,
     val backdrop: AppBackdrop = AppBackdrop.NONE,
@@ -80,6 +93,10 @@ class SettingsRepository(private val context: Context) {
         val fontScale = floatPreferencesKey("font_scale")
         val theme = stringPreferencesKey("theme")
         val palette = stringPreferencesKey("palette")
+        val customMain = stringPreferencesKey("custom_main")
+        val customAccent = stringPreferencesKey("custom_accent")
+        val logoBack = stringPreferencesKey("logo_back")
+        val logoString = stringPreferencesKey("logo_string")
         val amoled = booleanPreferencesKey("amoled")
         val backdrop = stringPreferencesKey("backdrop")
         val backdropStrength = floatPreferencesKey("backdrop_level")
@@ -106,6 +123,10 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.fontScale] = s.fontScale
             prefs[Keys.theme] = s.theme.name
             prefs[Keys.palette] = s.palette.name
+            prefs[Keys.customMain] = s.customMain.encode()
+            prefs[Keys.customAccent] = s.customAccent.encode()
+            prefs[Keys.logoBack] = s.logoBack.encode()
+            prefs[Keys.logoString] = s.logoString.encode()
             prefs[Keys.amoled] = s.amoled
             prefs[Keys.backdrop] = s.backdrop.name
             prefs[Keys.backdropStrength] = s.backdropStrength
@@ -129,6 +150,10 @@ class SettingsRepository(private val context: Context) {
             fontScale = this[Keys.fontScale] ?: d.fontScale,
             theme = enumOr(this[Keys.theme], d.theme),
             palette = enumOr(this[Keys.palette], d.palette),
+            customMain = Tone.decode(this[Keys.customMain]) ?: d.customMain,
+            customAccent = Tone.decode(this[Keys.customAccent]) ?: d.customAccent,
+            logoBack = Tone.decode(this[Keys.logoBack]) ?: d.logoBack,
+            logoString = Tone.decode(this[Keys.logoString]) ?: d.logoString,
             amoled = this[Keys.amoled] ?: d.amoled,
             backdrop = enumOr(this[Keys.backdrop], d.backdrop),
             backdropStrength = this[Keys.backdropStrength] ?: when (this[Keys.oldBackdropStrength]) {

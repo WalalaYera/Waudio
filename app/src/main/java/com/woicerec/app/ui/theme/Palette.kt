@@ -5,29 +5,83 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.woicerec.app.data.AppPalette
+import com.woicerec.app.data.Tone
 import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cbrt
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** Tono y viveza de cada paleta en OKLCH. La del fondo de pantalla la entrega Android. */
-private val AppPalette.seed: Pair<Double, Double>
+/** Color principal y secundario de cada paleta; null si es de un solo color. */
+private val AppPalette.seeds: Pair<Tone, Tone?>
     get() = when (this) {
-        AppPalette.CORAL, AppPalette.WALLPAPER -> 36.0 to 1.0
-        AppPalette.FOREST -> 155.0 to 0.75
-        AppPalette.OCEAN -> 232.0 to 0.9
-        AppPalette.INDIGO -> 274.0 to 1.0
-        AppPalette.PLUM -> 338.0 to 0.95
-        AppPalette.GRAPHITE -> 260.0 to 0.06
+        AppPalette.FOREST, AppPalette.CUSTOM -> Tone(155f, 0.75f) to null
+        // La del fondo de pantalla la entrega Android; esto es solo un respaldo.
+        AppPalette.CORAL, AppPalette.WALLPAPER -> Tone(36f, 1f) to null
+        AppPalette.OCEAN -> Tone(232f, 0.9f) to null
+        AppPalette.INDIGO -> Tone(274f, 1f) to null
+        AppPalette.PLUM -> Tone(338f, 0.95f) to null
+        AppPalette.GRAPHITE -> Tone(260f, 0.06f) to null
+        AppPalette.FOREST_ORANGE -> Tone(155f, 0.75f) to Tone(55f, 1f)
+        AppPalette.OCEAN_CORAL -> Tone(232f, 0.9f) to Tone(30f, 1f)
+        AppPalette.INDIGO_AMBER -> Tone(274f, 1f) to Tone(80f, 1f)
+        AppPalette.PLUM_MINT -> Tone(338f, 0.95f) to Tone(170f, 0.8f)
+        AppPalette.WINE_GOLD -> Tone(12f, 0.9f) to Tone(88f, 0.9f)
+        AppPalette.GRAPHITE_TURQUOISE -> Tone(260f, 0.06f) to Tone(195f, 0.9f)
     }
 
+val AppPalette.isTwoTone: Boolean get() = seeds.second != null
+
+fun paletteScheme(palette: AppPalette, dark: Boolean): ColorScheme =
+    palette.seeds.let { (main, accent) -> paletteScheme(main, accent, dark) }
+
 /**
- * Esquema de color completo a partir de una paleta. La luminosidad de cada rol es la misma
- * en todas, así el contraste no depende del color elegido (ver PaletteTest).
+ * Esquema de color completo a partir de uno o dos colores. La luminosidad de cada rol es la misma
+ * en todos, así el contraste no depende del color elegido (ver DesignTest).
  */
-fun paletteScheme(palette: AppPalette, dark: Boolean): ColorScheme {
-    val (hue, chroma) = palette.seed
-    fun c(l: Double, k: Double) = oklch(l, k * chroma, hue)
+fun paletteScheme(main: Tone, accent: Tone?, dark: Boolean): ColorScheme {
+    val one = oneColorScheme(main, dark)
+    if (accent == null) return one
+    fun a(l: Double, k: Double) = oklch(l, k * accent.vivid, accent.hue.toDouble())
+    // El segundo color va más vivo que en las paletas de un color: si no, casi no se distingue.
+    return if (dark) {
+        one.copy(
+            secondary = a(0.8, 0.135), onSecondary = a(0.24, 0.06),
+            secondaryContainer = a(0.74, 0.145), onSecondaryContainer = a(0.22, 0.05),
+            tertiary = a(0.8, 0.09), onTertiary = a(0.24, 0.06),
+            tertiaryContainer = a(0.4, 0.06), onTertiaryContainer = a(0.94, 0.03),
+        )
+    } else {
+        one.copy(
+            secondary = a(0.56, 0.17), onSecondary = Color.White,
+            secondaryContainer = a(0.8, 0.125), onSecondaryContainer = a(0.26, 0.06),
+            tertiary = a(0.52, 0.12), onTertiary = Color.White,
+            tertiaryContainer = a(0.84, 0.06), onTertiaryContainer = a(0.28, 0.08),
+        )
+    }
+}
+
+/** Color tal cual lo eligió el usuario, para muestras y para el logo. */
+fun Tone.toColor(): Color = oklch(light.toDouble(), 0.25 * vivid, hue.toDouble())
+
+/** Lo inverso de [Tone.toColor]. */
+fun Color.toTone(): Tone {
+    fun linear(v: Float) = if (v <= 0.04045f) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
+    val (r, g, b) = listOf(linear(red), linear(green), linear(blue))
+    val x = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    val y = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    val z = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    val light = 0.2104542553 * x + 0.7936177850 * y - 0.0040720468 * z
+    val a = 1.9779984951 * x - 2.4285922050 * y + 0.4505937099 * z
+    val o = 0.0259040371 * x + 0.7827717662 * y - 0.8086757660 * z
+    val hue = (atan2(o, a) * 180 / PI + 360) % 360
+    return Tone(hue.toFloat(), (hypot(a, o) / 0.25).toFloat().coerceIn(0f, 1f), light.toFloat().coerceIn(0f, 1f))
+}
+
+private fun oneColorScheme(main: Tone, dark: Boolean): ColorScheme {
+    fun c(l: Double, k: Double) = oklch(l, k * main.vivid, main.hue.toDouble())
     return if (dark) {
         val page = c(0.19, 0.025)
         val card = c(0.25, 0.032)

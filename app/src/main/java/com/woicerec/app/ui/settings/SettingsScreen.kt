@@ -1,22 +1,17 @@
 package com.woicerec.app.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,12 +27,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
@@ -47,13 +39,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.woicerec.app.R
 import com.woicerec.app.WoiceRecApp
-import com.woicerec.app.data.AppPalette
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.AsrModel
 import com.woicerec.app.data.AudioQuality
@@ -74,15 +64,13 @@ import com.woicerec.app.ui.GroupGap
 import com.woicerec.app.ui.ModelCard
 import com.woicerec.app.ui.groupShape
 import com.woicerec.app.ui.player.label
-import com.woicerec.app.ui.theme.colorSchemeFor
-import com.woicerec.app.ui.theme.hasWallpaperColors
-import com.woicerec.app.ui.theme.isDark
 import com.woicerec.app.ui.theme.toFamily
 import kotlinx.coroutines.launch
 
 /** Categorías de Ajustes. */
 enum class SettingsPage(val title: String) {
     APPEARANCE("Apariencia"),
+    LOGO("Logo"),
     RECORDING("Grabación"),
     TRANSCRIPTION("Transcripción"),
     NOISE("Reducción de ruido"),
@@ -137,6 +125,7 @@ fun SettingsPageScreen(page: SettingsPage, padding: PaddingValues, onBack: () ->
     val (s, set) = rememberSettings() ?: return
     val cards = when (page) {
         SettingsPage.APPEARANCE -> appearance(s, set)
+        SettingsPage.LOGO -> logo(s, set)
         SettingsPage.RECORDING -> recording(s, set)
         SettingsPage.TRANSCRIPTION -> transcription(s, set)
         SettingsPage.NOISE -> noise(s, set)
@@ -166,7 +155,7 @@ private fun appearance(s: AppSettings, set: SetSettings): List<SettingCard> = li
     {
         Toggle("Negro AMOLED", "Fondo negro puro cuando el tema es oscuro.", s.amoled) { v -> set { it.copy(amoled = v) } }
     },
-    { Palettes(s) { v -> set { it.copy(palette = v) } } },
+    { PaletteCard(s, set) },
     { BackdropCard(s, set) },
     {
         // "Redondeada" se veía igual que la normal.
@@ -194,6 +183,11 @@ private fun appearance(s: AppSettings, set: SetSettings): List<SettingCard> = li
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         )
     },
+)
+
+private fun logo(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
+    { LogoIconCard() },
+    { LogoCustomCard(s, set) },
 )
 
 private fun recording(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
@@ -334,50 +328,9 @@ private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boo
 }
 
 @Composable
-private fun Palettes(s: AppSettings, onSelect: (AppPalette) -> Unit) {
-    val dark = isDark(s.theme)
-    val context = LocalContext.current
-    CardTitle("Color")
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        AppPalette.entries.filter { it != AppPalette.WALLPAPER || hasWallpaperColors }.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { p ->
-                    val colors = remember(p, dark) { colorSchemeFor(context, p, dark) }
-                    val selected = p == s.palette
-                    val shape = RoundedCornerShape(20.dp)
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(shape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
-                            .selectable(selected, role = Role.RadioButton) { onSelect(p) }
-                            .padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))) {
-                            Box(Modifier.weight(0.55f).fillMaxHeight().background(colors.primary))
-                            Box(Modifier.weight(0.45f).fillMaxHeight().background(colors.secondaryContainer))
-                        }
-                        Text(
-                            p.label,
-                            fontSize = 14.sp,
-                            lineHeight = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsPage.icon(): Painter = when (this) {
     SettingsPage.APPEARANCE -> painterResource(R.drawable.ic_palette)
+    SettingsPage.LOGO -> painterResource(R.drawable.ic_logo)
     SettingsPage.RECORDING -> painterResource(R.drawable.ic_mic)
     SettingsPage.TRANSCRIPTION -> painterResource(R.drawable.ic_chat)
     SettingsPage.NOISE -> painterResource(R.drawable.ic_noise)
@@ -387,6 +340,7 @@ private fun SettingsPage.icon(): Painter = when (this) {
 
 private fun SettingsPage.summary(s: AppSettings): String = when (this) {
     SettingsPage.APPEARANCE -> "${s.palette.label} · ${s.theme.label}"
+    SettingsPage.LOGO -> "Ícono de la app y acceso con tus colores"
     SettingsPage.RECORDING -> "${s.format.name} · Calidad ${s.quality.label.lowercase()}"
     SettingsPage.TRANSCRIPTION -> when {
         s.asrModel == AsrModel.PARAKEET_V3 -> s.asrModel.label
@@ -413,15 +367,6 @@ private val ThemeMode.label get() = when (this) {
     ThemeMode.SYSTEM -> "Sistema"
     ThemeMode.LIGHT -> "Claro"
     ThemeMode.DARK -> "Oscuro"
-}
-private val AppPalette.label get() = when (this) {
-    AppPalette.CORAL -> "Coral"
-    AppPalette.FOREST -> "Bosque"
-    AppPalette.OCEAN -> "Océano"
-    AppPalette.INDIGO -> "Índigo"
-    AppPalette.PLUM -> "Ciruela"
-    AppPalette.GRAPHITE -> "Grafito"
-    AppPalette.WALLPAPER -> "Fondo de pantalla"
 }
 private val AsrModel.label get() = when (this) {
     AsrModel.CANARY_180M -> "Canary"

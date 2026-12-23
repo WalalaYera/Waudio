@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por herramientas/logo.py; no editar a mano. -->
+<resources>
+    <color name="logo_fondo">#0D1610</color>
+    <color name="logo_color">#8CD0A3</color>
+    <color name="logo_fondo_bosque_naranjo">#1E4630</color>
+    <color name="logo_color_bosque_naranjo">#FF9E57</color>
+    <color name="logo_fondo_coral">#A8320F</color>
+    <color name="logo_color_coral">#FFD9CC</color>
+    <color name="logo_fondo_oceano_coral">#0B3A52</color>
+    <color name="logo_color_oceano_coral">#FF9279</color>
+    <color name="logo_fondo_indigo_ambar">#2A2F75</color>
+    <color name="logo_color_indigo_ambar">#FFC857</color>
+    <color name="logo_fondo_ciruela_menta">#5A1F4C</color>
+    <color name="logo_color_ciruela_menta">#8FE3C4</color>
+    <color name="logo_fondo_grafito">#1B1D21</color>
+    <color name="logo_color_grafito">#C9CDD3</color>
+    <color name="logo_fondo_negro_verde">#000000</color>
+    <color name="logo_color_negro_verde">#4CE08A</color>
+    <color name="logo_fondo_claro">#F3F7F3</color>
+    <color name="logo_color_claro">#1F7A4A</color>
+</resources>

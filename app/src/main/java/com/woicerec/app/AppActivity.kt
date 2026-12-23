@@ -21,7 +21,11 @@ import com.woicerec.app.ui.WoiceRecNavHost
 import com.woicerec.app.ui.theme.WoiceRecTheme
 import com.woicerec.app.ui.theme.isDark
 
-class MainActivity : ComponentActivity() {
+/**
+ * La única pantalla. El lanzador no la abre directo, sino por un alias del manifiesto, uno por cada
+ * ícono (ver LogoIcon). ".MainActivity" es el alias original: así se llamaba esta clase.
+ */
+class AppActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

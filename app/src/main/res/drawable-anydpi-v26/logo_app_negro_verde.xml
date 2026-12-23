@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado por herramientas/logo.py; no editar a mano. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/logo_fondo_negro_verde" />
+    <foreground android:drawable="@drawable/logo_cuerda_negro_verde" />
+    <monochrome android:drawable="@drawable/logo_monocromo" />
+</adaptive-icon>

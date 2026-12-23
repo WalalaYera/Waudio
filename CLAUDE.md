@@ -117,7 +117,9 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 |---|---|---|
 | Fuente, tamaño de letra y vista previa | ✅ | |
 | Tema sistema / claro / oscuro | ✅ | |
-| Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Bosque por defecto y primera en la lista (hasta 0.14.2 era Coral; quien ya usaba la app conserva la suya) |
+| Paletas de color y negro AMOLED | ✅ | 6 paletas de un color, 6 de dos colores, dos colores a elección (tono y viveza; la claridad la fija la app para que se lea) y los colores del fondo de pantalla en Android 12 o superior. Bosque por defecto y primera en la lista (hasta 0.14.2 era Coral; quien ya usaba la app conserva la suya) |
+| Ícono de la app: 9 combinaciones de colores | ✅ | Ajustes → Logo. `logo/LogoIcon.kt`, un `activity-alias` por ícono: **nunca quitar ni renombrar uno publicado**, quien lo tenga elegido no podría abrir la app. Android no permite colores libres en el ícono real |
+| Logo con colores libres | ✅ | Ajustes → Logo → Tus colores. Es un acceso en la pantalla de inicio (`logo/LogoShortcut.kt`), no reemplaza al ícono |
 | Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad deslizante | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
@@ -154,6 +156,7 @@ Aplicado en 0.12.0 a partir de la maqueta aprobada: https://claude.ai/artifact/1
 
 Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toman ideas y medidas, nunca código.
 
+- Dos colores: el principal tiñe el fondo y los botones (`primary`); el secundario va en `secondary` y `secondaryContainer` (ondas, línea de tiempo, corazón, pestaña elegida, Importar). En las paletas de un color ambos coinciden.
 - Colores: siempre los roles de `MaterialTheme.colorScheme`, nunca fijos. Las paletas se generan en `ui/theme/Palette.kt`; `DesignTest` exige contraste de 4,5:1 en todas.
 - Formas: 8, 12, 20, 28 y 36 dp. Las listas son grupos de tarjetas (`groupShape`) separadas por 3 dp.
 - Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
