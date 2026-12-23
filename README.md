@@ -1,53 +1,147 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="112" alt="Logo de Waudio">
+
 # Waudio
 
-Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases y permite reducir el ruido al reproducir.
+**Graba, transcribe y exporta. Todo dentro de tu teléfono.**
 
-- Estado del arte y matrices de selección: https://claude.ai/artifact/THVN1XBsJNzgEr66WxWtPn
-- Maqueta del diseño actual: https://claude.ai/artifact/1anQ8TiwfLUKnXSQoPbP1S
+[Descargar para Android](https://github.com/WalalaYera/Waudio/releases) · [Por qué Waudio](#por-qué-waudio) · [Capturas](#capturas) · [Cómo funciona](#funciones-y-cómo-funcionan)
 
-## Estado
+</div>
 
-Graba (también con la pantalla apagada), importa audios de otras apps, guarda en la biblioteca, reproduce y transcribe en el teléfono con Canary-180m (int8, vía sherpa-onnx). Silero VAD corta en cada pausa, así que la transcripción queda dividida en frases navegables; las oraciones largas se dividen por puntuación o por largo. El modelo Canary (207 MB) se descarga en el tutorial de inicio o desde Ajustes, donde también se pueden elegir Parakeet v3 (672 MB), más preciso, o Whisper-small (375 MB). Se graba en M4A o WAV. La transcripción se puede copiar, compartir o exportar como TXT, Markdown o SRT. Al reproducir se puede reducir el ruido con GTCRN o DPDFNet2, sin modificar el archivo. Al grabar, las ondas del botón muestran si se oye voz (flor) u otro sonido (estrella, desde Android 10). Hay seis paletas de color, tema oscuro y negro AMOLED.
+Waudio es una grabadora de voz para Android que convierte tus audios en texto sin enviarlos a ninguna parte. La transcripción aparece como un chat, con una burbuja por frase: tocas una y el audio salta a ese momento. Sirve para clases, reuniones, entrevistas, ideas sueltas y también para los audios que ya tienes en otras apps.
 
-## Stack
+> [!NOTE]
+> Waudio está en fase de pruebas. Funciona en teléfonos Android 8 o superior de 64 bits (arm64).
 
-- Kotlin, Jetpack Compose, Material 3
-- Room (grabaciones y tramos de la transcripción), DataStore (ajustes)
-- MediaRecorder (AAC/M4A) y AudioRecord (WAV) para grabar; Media3 para reproducir
-- Letra de los títulos: [Archivo](https://github.com/Omnibus-Type/Archivo), licencia SIL OFL 1.1
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 (ONNX Runtime): Canary, Parakeet v3, Whisper-small y Silero VAD. El AAR lo descarga Gradle al configurar el proyecto (no va en el repo)
-- minSdk 26, targetSdk 34, AGP 8.5, Kotlin 2.0, Gradle 8.7, JDK 17+
+## Por qué Waudio
 
-## Estructura
+- **Sin nube.** La transcripción y la reducción de ruido ocurren en el teléfono. El audio y el texto no se suben a ningún servidor.
+- **Sin pagos ni límites de minutos.** No hay suscripción, cuenta, publicidad ni cuota mensual de transcripción.
+- **Funciona sin conexión.** Internet solo se usa para descargar el modelo de transcripción y, cuando tú lo pides, las actualizaciones.
+- **Tu texto es tuyo.** Se puede corregir, copiar, compartir o exportar como TXT, Markdown o subtítulos SRT, para seguir trabajando en la app que prefieras.
+- **Escuchar es más cómodo.** Busca una palabra y salta a la frase, omite los silencios, cambia la velocidad o reduce el ruido sin tocar el archivo original.
+- **Se ve como tú quieras.** Paletas de uno o dos colores, colores propios, fondos ilustrados o con tu foto, y nueve íconos para elegir.
+
+## Capturas
+
+<p align="center">
+  <img src="docs/capturas/biblioteca.png" width="24%" alt="Biblioteca con la lista de grabaciones">
+  <img src="docs/capturas/grabar.png" width="24%" alt="Grabación en curso, con ondas alrededor del botón y una tabla de marcas">
+  <img src="docs/capturas/reproductor.png" width="24%" alt="Reproductor con la transcripción en burbujas y la línea de tiempo">
+  <img src="docs/capturas/paletas.png" width="24%" alt="Ajustes de apariencia con las paletas de color">
+</p>
+
+La misma app con otras paletas y fondos:
+
+<p align="center">
+  <img src="docs/capturas/oceano-gatitos.png" width="24%" alt="Paleta Océano y coral con fondo de gatitos">
+  <img src="docs/capturas/indigo-perritos.png" width="24%" alt="Paleta Índigo y ámbar con fondo de perritos">
+  <img src="docs/capturas/ciruela-jaguar.png" width="24%" alt="Paleta Ciruela y menta con fondo de jaguar">
+  <img src="docs/capturas/negro-fiestas.png" width="24%" alt="Paleta Vino y dorado en negro AMOLED con fondo de fiestas">
+</p>
+
+<sub>Pantallas de la app con grabaciones de ejemplo.</sub>
+
+## Instalar
+
+1. Descarga el archivo `Waudio-…-arm64.apk` más reciente desde [Releases](https://github.com/WalalaYera/Waudio/releases).
+2. Ábrelo en el teléfono y permite la instalación cuando Android lo pida.
+3. En el tutorial de inicio, descarga el modelo de transcripción (207 MB). Conviene usar Wi-Fi.
+
+Las versiones siguientes se instalan desde la app, en **Ajustes → Actualizaciones**, sin perder las grabaciones.
+
+## Funciones y cómo funcionan
+
+### De audio a texto
+
+```mermaid
+flowchart LR
+    A[Audio] --> B[Mono a 16 kHz]
+    B --> C[Silero VAD<br>corta en las pausas]
+    C --> D[Modelo de voz<br>a texto]
+    D --> E[División<br>en frases]
+    E --> F[Transcripción<br>navegable]
+```
+
+1. **Preparación.** El audio se convierte a mono de 16 kHz en un archivo temporal, no en memoria, para que una grabación de horas no la agote.
+2. **Detección de voz.** [Silero VAD](https://github.com/snakers4/silero-vad) ubica los tramos con voz y corta en cada pausa de 0,4 s, con un máximo de 12 s por tramo.
+3. **Reconocimiento.** Cada tramo pasa por el modelo elegido, que se ejecuta con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) y ONNX Runtime.
+4. **Frases.** El texto se divide por oraciones, comas o pausas. Parakeet entrega el tiempo de cada palabra; con Canary y Whisper se estima, con un error cercano a 0,4 s.
+
+Hay tres modelos para elegir. Se usan en su versión comprimida (int8):
+
+| Modelo | Descarga | Palabras erradas | Con murmullo de fondo | Para quién |
+|---|---|---|---|---|
+| [Canary-180m](https://huggingface.co/nvidia/canary-180m-flash) (por defecto) | 207 MB | 4,4 % | 13,7 % | La mayoría: liviano y rápido. Español e inglés |
+| [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | 672 MB | 2,9 % | 11,8 % | Más precisión, en teléfonos con memoria de sobra (usa ~1,6 GB). Detecta el idioma |
+| [Whisper-small](https://huggingface.co/openai/whisper-small) | 375 MB | 5,3 % | 23,6 % | Alternativa con detección de idioma |
+
+<sub>Medido en un computador con 100 frases en español del conjunto FLEURS. Falta medir velocidad y calidad en teléfonos.</sub>
+
+### Grabar
+
+| Función | Mecanismo |
+|---|---|
+| M4A o WAV, en tres calidades (16, 44,1 y 48 kHz) | `MediaRecorder` para M4A y `AudioRecord` para WAV. Un WAV cortado de golpe se repara al abrir la app |
+| Seguir con la pantalla apagada o en otra app | Servicio en primer plano, con notificación para pausar, marcar y detener |
+| Marcas | Guardan el momento exacto. Al reproducir, tocarlas salta a ese punto |
+| Ondas que reaccionan al sonido | Siguen el volumen del micrófono. Con voz forman una flor; con otros sonidos, una estrella (desde Android 10, con Silero VAD en vivo) |
+| Importar audio y video | Botón **+** o menú Compartir de otras apps |
+
+### Escuchar y trabajar con el texto
+
+| Función | Mecanismo |
+|---|---|
+| Transcripción en burbujas | Cada frase se guarda con su inicio y su fin; la que suena se resalta y al tocar otra se salta a ella |
+| Línea de tiempo | Muestra en color los tramos con voz y en gris los silencios |
+| Solo voz | Salta los tramos en los que no se detectó voz |
+| Reducir ruido (suave o fuerte) | [GTCRN](https://github.com/Xiaobin-Rong/gtcrn) (rápido) o [DPDFNet2](https://github.com/ceva-ip/DPDFNet) (mayor calidad) estiman el ruido y lo restan mientras suena. El archivo no se modifica |
+| Velocidad de 0,75× a 2× | Reproductor Media3 |
+| Búsqueda | Revisa títulos y transcripciones sin distinguir tildes, y abre el audio en la frase encontrada |
+| Corregir el texto | Mantén presionada una burbuja. Si vuelves a transcribir, avisa antes de perder los cambios |
+| Exportar | TXT y Markdown, con o sin tiempos, y SRT para subtítulos. Se puede compartir o guardar como archivo |
+
+### Personalizar
+
+| Función | Mecanismo |
+|---|---|
+| Paletas de uno y dos colores, y colores propios | Se generan en el espacio de color OKLCH con la claridad fija de cada elemento, para que el texto se lea con cualquier color. Las pruebas exigen un contraste mínimo de 4,5:1 |
+| Tema claro, oscuro y negro AMOLED | Material 3. En Android 12 o superior también puede usar los colores del fondo de pantalla |
+| Fondos: fiestas, jaguar, gatitos, perritos o tu foto | Con intensidad regulable. La foto es una copia que queda dentro de la app |
+| Ícono de la app | Nueve combinaciones, más un acceso en la pantalla de inicio con los colores que quieras |
+| Lectura | Fuente y tamaño de letra de la transcripción |
+
+### Privacidad y seguridad
+
+- **Permisos.** Micrófono para grabar, notificaciones para controlar la grabación, internet para descargar modelos y actualizaciones, e instalación de apps para actualizarse.
+- **Copia de seguridad.** Los audios y las transcripciones quedan fuera de la copia en la nube de Android; solo se respaldan los ajustes. Por eso, si desinstalas la app, se pierden las grabaciones que no hayas exportado.
+- **Actualizaciones.** Antes de instalar, la app verifica la huella SHA-256 del archivo, y que sea la misma app con la misma firma.
+
+## Para desarrollar
+
+Kotlin, Jetpack Compose, Material 3, Room, DataStore y Media3. Requiere JDK 17 o superior y el SDK de Android 34. Gradle descarga sherpa-onnx y verifica su huella.
 
 ```
-app/src/main/java/com/woicerec/app/
-├── AppContainer.kt          Dependencias. Aquí se cambian los modelos de prueba por los reales.
-├── audio/                   RecordingSession y RecordingService (grabación), AudioImporter, AudioPlayer (Media3), NoiseReducer, VoiceMonitor (voz en vivo)
-├── data/                    Room (Recording, Segment), SettingsRepository
-├── export/                  Transcripción a TXT, Markdown y SRT; copiar, compartir y guardar
-├── ml/
-│   ├── Models.kt            Contratos: VoiceActivityDetector, Transcriber, SoundTagger, NoiseSuppressor
-│   ├── SherpaModels.kt      SileroVad y SherpaTranscriber (sherpa-onnx)
-│   ├── PhraseSplitter.kt    División en frases y estimación de tiempos por palabra
-│   ├── ModelManager.kt      Descarga y verificación de modelos grandes
-│   ├── StubModels.kt        Implementaciones de prueba (etiquetas de sonido)
-│   ├── AudioDecoder.kt      Archivo a PCM float mono 16 kHz
-│   └── AnalysisPipeline.kt  VAD, luego voz a ASR y resto a etiquetas de sonido; une en una línea de tiempo
-└── ui/                      library, recorder, player, settings, onboarding, theme; Components.kt reúne las piezas comunes
+./gradlew assembleRelease       # APK por arquitectura en app/build/outputs/apk/release/
+./gradlew testDebugUnitTest     # pruebas
 ```
 
-## Compilar
+| Carpeta en `app/src/main/java/com/woicerec/app/` | Contenido |
+|---|---|
+| `audio/` | Grabación, importación, reproducción y reducción de ruido |
+| `ml/` | Detección de voz, transcripción, división en frases y descarga de modelos |
+| `data/` | Base de datos, ajustes y búsqueda |
+| `export/` | Exportación a TXT, Markdown y SRT |
+| `ui/` | Pantallas, paletas y fondos |
+| `logo/`, `update/` | Íconos de la app y actualizaciones |
 
-Abrir la carpeta en Android Studio, o desde la terminal:
+El paquete se llama `com.woicerec.app` por el nombre anterior del proyecto. El estado de cada función está en [CLAUDE.md](CLAUDE.md).
 
-```
-./gradlew assembleRelease
-```
+## Créditos
 
-Genera un APK por arquitectura en `app/build/outputs/apk/release/`. En el teléfono se instala `app-arm64-v8a-release.apk`. Las versiones de prueba van firmadas con la llave de debug.
-
-## Próximos pasos
-
-1. Medir velocidad y calidad de Canary en teléfonos reales.
-2. Medir la reducción de ruido en teléfonos reales.
+- Modelos: Canary y Parakeet (NVIDIA), Whisper (OpenAI), Silero VAD, GTCRN y DPDFNet.
+- Ejecución de los modelos: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+- Letra de los títulos: [Archivo](https://github.com/Omnibus-Type/Archivo), con licencia SIL OFL 1.1.
+- Inspiración visual: [KODA](https://github.com/Ivorisnoob/Koda).
