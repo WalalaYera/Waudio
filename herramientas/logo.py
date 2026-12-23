@@ -12,10 +12,10 @@ from pathlib import Path
 
 RES = Path(__file__).parent.parent / "app/src/main/res"
 SALIDA = RES / "drawable"
-# Nombre: fondo y cuerda. El primero es el predeterminado: Bosque en modo oscuro (ui/theme/Palette.kt).
+# Nombre: fondo y cuerda. El primero es el predeterminado y va sin sufijo en los nombres de archivo.
 ICONOS = {
-    "bosque": ("#0D1610", "#8CD0A3"),
     "bosque_naranjo": ("#1E4630", "#FF9E57"),
+    "bosque": ("#0D1610", "#8CD0A3"),
     "coral": ("#A8320F", "#FFD9CC"),
     "oceano_coral": ("#0B3A52", "#FF9279"),
     "indigo_ambar": ("#2A2F75", "#FFC857"),

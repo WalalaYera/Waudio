@@ -117,8 +117,8 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 |---|---|---|
 | Fuente, tamaño de letra y vista previa | ✅ | |
 | Tema sistema / claro / oscuro | ✅ | |
-| Paletas de color y negro AMOLED | ✅ | 6 paletas de un color, 6 de dos colores, dos colores a elección (tono y viveza; la claridad la fija la app para que se lea) y los colores del fondo de pantalla en Android 12 o superior. Bosque por defecto y primera en la lista (hasta 0.14.2 era Coral; quien ya usaba la app conserva la suya) |
-| Ícono de la app: 9 combinaciones de colores | ✅ | Ajustes → Logo. `logo/LogoIcon.kt`, un `activity-alias` por ícono: **nunca quitar ni renombrar uno publicado**, quien lo tenga elegido no podría abrir la app. Android no permite colores libres en el ícono real |
+| Paletas de color y negro AMOLED | ✅ | 6 paletas de un color, 6 de dos colores, dos colores a elección (tono y viveza; la claridad la fija la app para que se lea) y los colores del fondo de pantalla en Android 12 o superior. Bosque y naranjo por defecto y primera en la lista (decisión del usuario; antes fueron Coral y Bosque; quien ya usaba la app conserva la suya) |
+| Ícono de la app: 9 combinaciones de colores | ✅ | Ajustes → Logo. `logo/LogoIcon.kt`, un `activity-alias` por ícono: **nunca quitar ni renombrar uno publicado**, quien lo tenga elegido no podría abrir la app. Android no permite colores libres en el ícono real. Bosque y naranjo por defecto desde 0.15.1, en el alias original `.MainActivity` |
 | Logo con colores libres | ✅ | Ajustes → Logo → Tus colores. Es un acceso en la pantalla de inicio (`logo/LogoShortcut.kt`), no reemplaza al ícono |
 | Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad deslizante | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
@@ -161,8 +161,8 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - Formas: 8, 12, 20, 28 y 36 dp. Las listas son grupos de tarjetas (`groupShape`) separadas por 3 dp.
 - Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
 - Movimiento: resortes en todo lo que se toca (`bouncy`). Sin vibración, porque se oiría en la grabación.
-- Transición entre pantallas: deslizar según el orden de la píldora, resorte de rigidez 400 (como KODA) y amortiguación 0,75 para un leve rebote.
-- Logo: una sola cuerda sinusoidal que vibra en W y vuelve al reposo, con los colores de Bosque oscuro (decisión del usuario; el anterior, de tres cuerdas sobre blanco, no gustó). Lo genera `herramientas/logo.py`. El ícono es `@drawable/logo_app`. Si en un Samsung sale un ícono antiguo, revisar primero Theme Park (Good Lock): congela los íconos de las apps, y así pasó en el teléfono del usuario.
+- Transición entre pantallas: deslizar según el orden de la píldora, resorte de rigidez 400 (como KODA) y amortiguación 0,75 para un leve rebote. Tocar la sección ya abierta no navega: el contenido se sacude unos 13 dp hacia los lados.
+- Logo: una sola cuerda sinusoidal que vibra en W y vuelve al reposo, naranja sobre verde bosque (decisión del usuario; el anterior, de tres cuerdas sobre blanco, no gustó). Lo genera `herramientas/logo.py`. El ícono es `@drawable/logo_app`. Si en un Samsung sale un ícono antiguo, revisar primero Theme Park (Good Lock): congela los íconos de las apps, y así pasó en el teléfono del usuario.
 - Patrones de fondo: los genera `herramientas/patrones.py`; ahí se explica cómo sumar uno. El texto que va directo sobre el fondo usa `onSurface`, no el gris: `DesignTest` revisa que se lea.
 - Piezas comunes en `ui/Components.kt`: `BigTitle`, `BouncyButton`, `CircleButton`, `ButtonGroup`, `GroupCard`.
 - Se usa Material 3 estable, sin Material Expressive, que pide compileSdk 37 y AGP 9.1.

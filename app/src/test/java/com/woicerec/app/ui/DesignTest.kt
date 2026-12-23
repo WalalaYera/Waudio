@@ -106,11 +106,11 @@ class DesignTest {
         // Si falta un alias ya publicado, quien lo eligió se queda sin ícono para abrir la app.
         val published = listOf(
             "MainActivity", "LogoBosqueNaranjo", "LogoCoral", "LogoOceanoCoral", "LogoIndigoAmbar",
-            "LogoCiruelaMenta", "LogoGrafito", "LogoNegroVerde", "LogoClaro",
+            "LogoCiruelaMenta", "LogoGrafito", "LogoNegroVerde", "LogoClaro", "LogoBosque",
         )
         assertTrue(aliases.map { it.first }.containsAll(published))
         assertEquals(listOf("MainActivity"), aliases.filter { it.second == "true" }.map { it.first })
-        assertEquals(aliases.map { it.first }.toSet(), LogoIcon.entries.map { it.alias }.toSet())
+        assertEquals(aliases.map { it.first }.toSet(), LogoIcon.entries.map { it.alias }.toSet() + LogoIcon.OLD_FOREST_ORANGE)
 
         val colors = Regex("name=\"(\\w+)\">#(\\w{6})<").findAll(File("src/main/res/values/logo.xml").readText())
             .associate { it.groupValues[1] to Color(0xFF000000 or it.groupValues[2].toLong(16)) }

@@ -3,6 +3,7 @@ package com.woicerec.app.ui
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -31,9 +32,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -64,6 +67,7 @@ import com.woicerec.app.ui.recorder.RecorderScreen
 import com.woicerec.app.ui.settings.SettingsPage
 import com.woicerec.app.ui.settings.SettingsPageScreen
 import com.woicerec.app.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
 
 private object Routes {
     const val LIBRARY = "library"
@@ -90,6 +94,10 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.side(): Int =
 /** Las dos pantallas se mueven juntas; al llegar se pasan un poco y vuelven. */
 private val SlideSpring = spring(dampingRatio = 0.75f, stiffness = 400f, visibilityThreshold = IntOffset.VisibilityThreshold)
 
+/** Rebote al tocar la sección ya abierta: un empujón de unos 13 dp que se apaga hacia ambos lados. */
+private val NudgeSpring = spring<Float>(dampingRatio = 0.3f, stiffness = 400f)
+private const val NUDGE_SPEED = 400f
+
 /** Alto de la píldora más su margen: lo que las listas dejan libre abajo. */
 private val NavSpace = 116.dp
 
@@ -102,6 +110,16 @@ fun WoiceRecNavHost() {
         nav.navigate(route) {
             popUpTo(nav.graph.findStartDestination().id)
             launchSingleTop = true
+        }
+    }
+    // En dp.
+    val nudge = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val onTab: (String) -> Unit = { route ->
+        if (route == current) {
+            scope.launch { nudge.animateTo(0f, NudgeSpring, initialVelocity = NUDGE_SPEED) }
+        } else {
+            goTo(route)
         }
     }
 
@@ -119,7 +137,7 @@ fun WoiceRecNavHost() {
         NavHost(
             nav,
             startDestination = Routes.LIBRARY,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = nudge.value.dp.toPx() },
             enterTransition = { slideInHorizontally(SlideSpring) { it * side() } },
             exitTransition = { slideOutHorizontally(SlideSpring) { -it * side() } },
         ) {
@@ -164,7 +182,7 @@ fun WoiceRecNavHost() {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            NavPill(current, goTo)
+            NavPill(current, onTab)
         }
     }
 }

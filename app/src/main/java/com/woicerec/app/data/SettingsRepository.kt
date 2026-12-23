@@ -58,7 +58,7 @@ data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,
     val fontScale: Float = 1f,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val palette: AppPalette = AppPalette.FOREST,
+    val palette: AppPalette = AppPalette.FOREST_ORANGE,
     /** Colores de [AppPalette.CUSTOM]. Su claridad no se usa. */
     val customMain: Tone = Tone(155f, 0.75f),
     val customAccent: Tone = Tone(55f, 1f),

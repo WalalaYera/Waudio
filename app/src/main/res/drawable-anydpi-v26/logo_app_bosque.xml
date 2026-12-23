@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generado por herramientas/logo.py; no editar a mano. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/logo_fondo_bosque_naranjo" />
-    <foreground android:drawable="@drawable/logo_cuerda_bosque_naranjo" />
+    <background android:drawable="@color/logo_fondo_bosque" />
+    <foreground android:drawable="@drawable/logo_cuerda_bosque" />
     <monochrome android:drawable="@drawable/logo_monocromo" />
 </adaptive-icon>

@@ -56,10 +56,22 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".LogoBosque"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/logo_app_bosque"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- De 0.15.0. Es igual al predeterminado; ya no se ofrece, pero alguien puede tenerlo elegido. -->
+        <activity-alias
             android:name=".LogoBosqueNaranjo"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/logo_app_bosque_naranjo"
+            android:icon="@drawable/logo_app"
             android:targetActivity=".AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

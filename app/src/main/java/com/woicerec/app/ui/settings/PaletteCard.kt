@@ -56,10 +56,10 @@ internal fun PaletteCard(s: AppSettings, set: ((AppSettings) -> AppSettings) -> 
     val all = AppPalette.entries - AppPalette.CUSTOM
     val (two, one) = all.filter { it != AppPalette.WALLPAPER || hasWallpaperColors }.partition { it.isTwoTone }
     CardTitle("Color")
-    Subtitle("Un color")
-    Samples(one, s, set)
     Subtitle("Dos colores")
     Samples(two, s, set)
+    Subtitle("Un color")
+    Samples(one, s, set)
     Subtitle("A tu gusto")
     Samples(listOf(AppPalette.CUSTOM), s, set)
     if (s.palette == AppPalette.CUSTOM) {
