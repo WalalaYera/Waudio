@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.woicerec.app.data.AppPalette
 import com.woicerec.app.ui.recorder.loudness
+import com.woicerec.app.ui.recorder.markRows
 import com.woicerec.app.ui.recorder.waveShape
 import com.woicerec.app.ui.theme.oklch
 import com.woicerec.app.ui.theme.paletteScheme
@@ -58,6 +59,27 @@ class DesignTest {
                 assertTrue(waveShape((i * PI / 360).toFloat(), star) in -1.3f..1.3f)
             }
         }
+    }
+
+    @Test
+    fun `la onda no tiene puntas`() {
+        val step = (2 * PI / 1440).toFloat()
+        for (star in listOf(0f, 1f)) {
+            for (i in 0..1440) {
+                val a = i * step
+                // Cambio de pendiente entre dos tramos: en un quiebre sería cercano a 16.
+                val bend = (waveShape(a + step, star) - 2 * waveShape(a, star) + waveShape(a - step, star)) / step
+                assertTrue("$star en $i: $bend", bend in -2f..2f)
+            }
+        }
+    }
+
+    @Test
+    fun `los tiempos relativos de las marcas suman el absoluto`() {
+        val rows = markRows(listOf(4_900, 5_100, 65_300))
+        assertEquals(listOf(3, 2, 1), rows.map { it.number })
+        assertEquals(listOf(60_000L, 1_000L, 4_000L), rows.map { it.sinceLastMs })
+        assertEquals(rows.first().atMs, rows.sumOf { it.sinceLastMs })
     }
 
     @Test

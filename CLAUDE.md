@@ -1,6 +1,6 @@
 # WoiceRec
 
-Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos.
+Grabadora de voz para Android que transcribe en el teléfono dividiendo en frases, describe los sonidos sin voz y permite reducir el ruido al reproducir. Todo el procesamiento ocurre en el teléfono; internet solo se usa para descargar modelos y actualizaciones.
 
 - Estado del arte y matrices de selección: https://claude.ai/artifact/THVN1XBsJNzgEr66WxWtPn
 - Maqueta interactiva (primera versión): https://claude.ai/artifact/JjPD3bedpmXYepFHVJw4q7
@@ -28,7 +28,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Pausar y reanudar | ✅ | |
 | Cronómetro | ✅ | También en la navegación si se graba desde otra pantalla |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
-| Marcas durante la grabación | ✅ | Botón de bandera y notificación; en el reproductor, tocar una marca salta ahí |
+| Marcas durante la grabación | ✅ | Botón Marcar y notificación; al grabar, una tabla muestra el tiempo desde la marca anterior y el tiempo en la grabación (`ui/recorder/MarksTable.kt`); en el reproductor, tocar una marca salta ahí |
 | Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener |
 | Ondas alrededor del botón de grabar: flor con voz, estrella con sonido sin voz | ✅ | `ui/recorder/RecordButton.kt` y `audio/VoiceMonitor.kt` (Silero VAD en vivo, solo con la pantalla visible). Antes de Android 10 siempre es flor |
 | ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
@@ -118,6 +118,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Paletas de color y negro AMOLED | ✅ | 6 paletas, más los colores del fondo de pantalla en Android 12 o superior. Coral por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
+| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón y verifica el SHA-256. Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
 | Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
 

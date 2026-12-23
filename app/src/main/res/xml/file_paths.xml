@@ -2,5 +2,7 @@
 <paths>
     <!-- Otra app solo recibe acceso al archivo que el usuario comparte, no a la carpeta. -->
     <cache-path name="exports" path="exports/" />
+    <!-- El APK de una actualización, para el instalador de Android. -->
+    <cache-path name="updates" path="updates/" />
     <files-path name="recordings" path="recordings/" />
 </paths>

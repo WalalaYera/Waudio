@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Solo para descargar los modelos. El audio nunca sale del teléfono. -->
+    <!-- Solo para descargar los modelos y las actualizaciones. El audio nunca sale del teléfono. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Para avisar si se va a descargar un modelo grande con datos móviles. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Para abrir el instalador con una versión nueva. Android siempre pide confirmar. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".WoiceRecApp"

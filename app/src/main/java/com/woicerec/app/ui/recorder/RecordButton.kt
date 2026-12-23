@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -32,16 +33,17 @@ import androidx.compose.ui.unit.dp
 import com.woicerec.app.R
 import com.woicerec.app.audio.RecState
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private val ButtonSize = 148.dp
 /** Espacio que ocupan las ondas en su punto más alto. */
 private val WavesSize = 344.dp
 private const val LAYERS = 3
 private const val PETALS = 8
+private const val SPIKES = 12
 private val LayerAlpha = listOf(0.42f, 0.24f, 0.13f)
 
 /** Lo que se dibuja en un cuadro: tamaño de cada capa de ondas, cuánto de estrella y giro. */
@@ -92,8 +94,8 @@ fun RecordButton(state: RecState, level: Float, voice: Boolean?, onClick: () -> 
     val color = MaterialTheme.colorScheme.primary
     val path = remember { Path() }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        // En pantallas bajas todo se achica junto.
-        val fit = minOf(1f, maxWidth / WavesSize, maxHeight / WavesSize)
+        // En pantallas bajas todo se achica junto, sin que el botón quede difícil de tocar.
+        val fit = minOf(1f, maxWidth / WavesSize, maxHeight / WavesSize).coerceAtLeast(0.5f)
         Canvas(Modifier.fillMaxSize()) {
             val w = waves
             for (i in LAYERS - 1 downTo 0) {
@@ -118,7 +120,7 @@ fun RecordButton(state: RecState, level: Float, voice: Boolean?, onClick: () -> 
         Box(
             Modifier
                 .graphicsLayer { scaleX = scale.value * fit; scaleY = scale.value * fit }
-                .size(ButtonSize)
+                .requiredSize(ButtonSize)
                 .clip(CircleShape)
                 .background(color)
                 .clickable(role = Role.Button, onClick = onClick),
@@ -136,13 +138,19 @@ fun RecordButton(state: RecState, level: Float, voice: Boolean?, onClick: () -> 
 
 private const val POINTS = 192
 
-/** Relieve de la onda en el ángulo [a], cerca de -1..1: pétalos con [star] 0, puntas con [star] 1. */
+/**
+ * Relieve de la onda en el ángulo [a], entre -1 y 1. Con [star] 0, pocos pétalos anchos; con
+ * [star] 1, más puntas, delgadas y romas. Ninguna de las dos tiene quiebres.
+ */
 internal fun waveShape(a: Float, star: Float): Float {
-    val half = a * PETALS / 2
-    val flower = 0.65f * (2 * abs(sin(half)) - 1) - 0.35f * cos(2 * half)
-    val spikes = 1 - 2 * abs(cos(half))
-    return flower * (1 - star) + spikes * star * 1.25f
+    val flower = 2 * softAbs(sin(a * PETALS / 2), 0.25f) - 1
+    val spikes = 1 - 2 * softAbs(cos(a * SPIKES / 2), 0.2f)
+    return flower * (1 - star) + spikes * star * 0.7f
 }
+
+/** Valor absoluto de [x] (-1..1) sin el quiebre en 0; con más [round], más redondeado. */
+private fun softAbs(x: Float, round: Float): Float =
+    (sqrt(x * x + round) - sqrt(round)) / (sqrt(1 + round) - sqrt(round))
 
 /** Volumen percibido (0..1) de una amplitud lineal: 0 en -48 dB, 1 cerca del máximo. */
 internal fun loudness(amplitude: Float): Float =

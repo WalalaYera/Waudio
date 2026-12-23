@@ -86,6 +86,7 @@ enum class SettingsPage(val title: String) {
     RECORDING("Grabación"),
     TRANSCRIPTION("Transcripción"),
     NOISE("Reducción de ruido"),
+    UPDATE("Actualizaciones"),
     HELP("Ayuda"),
 }
 
@@ -139,6 +140,7 @@ fun SettingsPageScreen(page: SettingsPage, padding: PaddingValues, onBack: () ->
         SettingsPage.RECORDING -> recording(s, set)
         SettingsPage.TRANSCRIPTION -> transcription(s, set)
         SettingsPage.NOISE -> noise(s, set)
+        SettingsPage.UPDATE -> update()
         SettingsPage.HELP -> help(set)
     }
     Column(
@@ -228,7 +230,7 @@ private fun transcription(s: AppSettings, set: SetSettings): List<SettingCard> =
                 )
             }
         }
-        Note("Todo ocurre en el teléfono. Internet solo se usa para descargar el modelo.")
+        Note("Todo ocurre en el teléfono. Internet solo se usa para descargar el modelo y las actualizaciones.")
     },
     {
         if (s.asrModel == AsrModel.PARAKEET_V3) {
@@ -261,6 +263,13 @@ private fun noise(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
     },
 )
 
+private fun update(): List<SettingCard> = listOf(
+    {
+        UpdateCard()
+        Note("La app solo busca versiones nuevas cuando tocas el botón.")
+    },
+)
+
 private fun help(set: SetSettings): List<SettingCard> = listOf(
     {
         CardTitle("Tutorial")
@@ -288,12 +297,12 @@ private fun rememberSettings(): Pair<AppSettings, SetSettings>? {
 }
 
 @Composable
-private fun CardTitle(text: String) {
+internal fun CardTitle(text: String) {
     Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -371,6 +380,7 @@ private fun SettingsPage.icon(): Painter = when (this) {
     SettingsPage.RECORDING -> painterResource(R.drawable.ic_mic)
     SettingsPage.TRANSCRIPTION -> painterResource(R.drawable.ic_chat)
     SettingsPage.NOISE -> painterResource(R.drawable.ic_noise)
+    SettingsPage.UPDATE -> painterResource(R.drawable.ic_download)
     SettingsPage.HELP -> rememberVectorPainter(Icons.Filled.Info)
 }
 
@@ -383,6 +393,7 @@ private fun SettingsPage.summary(s: AppSettings): String = when (this) {
         else -> "${s.asrModel.label} · ${languageLabel(s.language)}"
     }
     SettingsPage.NOISE -> if (s.noiseLevel == NoiseLevel.OFF) "Apagada" else "${s.noiseLevel.label} · ${s.noiseModel.label}"
+    SettingsPage.UPDATE -> "Buscar una versión nueva"
     SettingsPage.HELP -> "Tutorial y privacidad"
 }
 

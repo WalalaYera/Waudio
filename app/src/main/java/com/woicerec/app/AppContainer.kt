@@ -21,6 +21,7 @@ import com.woicerec.app.ml.SileroVad
 import com.woicerec.app.ml.SherpaNoiseSuppressor
 import com.woicerec.app.ml.StubModels
 import com.woicerec.app.ui.formatDate
+import com.woicerec.app.update.AppUpdater
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,7 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
     )
 
     val voiceMonitor = VoiceMonitor(context.assets)
+    val updater = AppUpdater(context)
 
     /** Agrega audios de otras apps a la biblioteca y los transcribe. Sigue aunque se cierre la pantalla. */
     fun importAudio(uris: List<Uri>) {

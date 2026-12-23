@@ -146,16 +146,16 @@ fun RecorderScreen(
                         minHeight = 64.dp,
                     ) { ButtonText("Marcar") }
                 }
-                Text(
-                    when (ui.marks.size) {
-                        0 -> "Puedes bloquear el teléfono: la grabación sigue."
-                        1 -> "1 marca, en ${formatDuration(ui.marks.last())}"
-                        else -> "${ui.marks.size} marcas, la última en ${formatDuration(ui.marks.last())}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                if (ui.marks.isEmpty()) {
+                    Text(
+                        "Puedes bloquear el teléfono: la grabación sigue.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    MarksTable(ui.marks)
+                }
             }
             ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         }
