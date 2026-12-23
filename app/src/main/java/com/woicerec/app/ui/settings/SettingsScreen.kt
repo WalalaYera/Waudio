@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -74,6 +75,7 @@ enum class SettingsPage(val title: String) {
     RECORDING("Grabación"),
     TRANSCRIPTION("Transcripción"),
     NOISE("Reducción de ruido"),
+    PERMISSIONS("Permisos"),
     UPDATE("Actualizaciones"),
     HELP("Ayuda"),
 }
@@ -129,6 +131,7 @@ fun SettingsPageScreen(page: SettingsPage, padding: PaddingValues, onBack: () ->
         SettingsPage.RECORDING -> recording(s, set)
         SettingsPage.TRANSCRIPTION -> transcription(s, set)
         SettingsPage.NOISE -> noise(s, set)
+        SettingsPage.PERMISSIONS -> permissions()
         SettingsPage.UPDATE -> update()
         SettingsPage.HELP -> help(set)
     }
@@ -189,6 +192,8 @@ private fun logo(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
     { LogoIconCard() },
     { LogoCustomCard(s, set) },
 )
+
+private fun permissions(): List<SettingCard> = AppPermission.entries.map<AppPermission, SettingCard> { p -> { PermissionCard(p) } }
 
 private fun recording(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
     {
@@ -334,10 +339,12 @@ private fun SettingsPage.icon(): Painter = when (this) {
     SettingsPage.RECORDING -> painterResource(R.drawable.ic_mic)
     SettingsPage.TRANSCRIPTION -> painterResource(R.drawable.ic_chat)
     SettingsPage.NOISE -> painterResource(R.drawable.ic_noise)
+    SettingsPage.PERMISSIONS -> rememberVectorPainter(Icons.Filled.Lock)
     SettingsPage.UPDATE -> painterResource(R.drawable.ic_download)
     SettingsPage.HELP -> rememberVectorPainter(Icons.Filled.Info)
 }
 
+@Composable
 private fun SettingsPage.summary(s: AppSettings): String = when (this) {
     SettingsPage.APPEARANCE -> "${s.palette.label} · ${s.theme.label}"
     SettingsPage.LOGO -> "Ícono de la app y acceso con tus colores"
@@ -348,6 +355,7 @@ private fun SettingsPage.summary(s: AppSettings): String = when (this) {
         else -> "${s.asrModel.label} · ${languageLabel(s.language)}"
     }
     SettingsPage.NOISE -> if (s.noiseLevel == NoiseLevel.OFF) "Apagada" else "${s.noiseLevel.label} · ${s.noiseModel.label}"
+    SettingsPage.PERMISSIONS -> permissionsSummary()
     SettingsPage.UPDATE -> "Buscar una versión nueva"
     SettingsPage.HELP -> "Tutorial y privacidad"
 }

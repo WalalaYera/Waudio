@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -32,6 +33,7 @@ class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppr
     private val noise = NoiseAudioProcessor(createSuppressor)
     private var onReady: (Long) -> Unit = {}
     private var onStopped: () -> Unit = {}
+    private var onPlaying: (Boolean) -> Unit = {}
     private var player: ExoPlayer? = build(context)
 
     private fun build(context: Context): ExoPlayer {
@@ -52,7 +54,17 @@ class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppr
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                 .build()
+            // Pausa si entra una llamada, suena otra app o se desconectan los audífonos.
+            setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+                true,
+            )
+            setHandleAudioBecomingNoisy(true)
+            // Para seguir con la pantalla apagada.
+            setWakeMode(C.WAKE_MODE_LOCAL)
             addListener(object : Player.Listener {
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onPlaying(playWhenReady)
+
                 override fun onPlaybackStateChanged(state: Int) {
                     when (state) {
                         Player.STATE_READY -> if (duration != C.TIME_UNSET) onReady(duration)
@@ -73,8 +85,12 @@ class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppr
         }
     }
 
-    /** [onReady] entrega la duración; [onStopped] avisa que terminó o que el archivo falló. */
-    fun load(path: String, onReady: (Long) -> Unit, onStopped: () -> Unit) {
+    /**
+     * [onReady] entrega la duración; [onStopped] avisa que terminó o que el archivo falló, y
+     * [onPlaying], que empezó o se pausó, también cuando lo decide Android.
+     */
+    fun load(path: String, onReady: (Long) -> Unit, onStopped: () -> Unit, onPlaying: (Boolean) -> Unit) {
+        this.onPlaying = onPlaying
         this.onReady = onReady
         this.onStopped = onStopped
         player?.run {

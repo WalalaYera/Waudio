@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.audio.RecordingService
 import com.woicerec.app.ui.app
+import kotlinx.coroutines.launch
 
 /** La grabación vive en [com.woicerec.app.audio.RecordingSession]; salir de la pantalla no la detiene. */
 class RecorderViewModel(private val app: WoiceRecApp) : ViewModel() {
@@ -14,6 +15,12 @@ class RecorderViewModel(private val app: WoiceRecApp) : ViewModel() {
     val ui = session.ui
     val saved = session.saved
     val settings = app.container.settings.settings
+
+    val askedNotifications: Boolean get() = app.container.currentSettings.value.askedNotifications
+
+    fun markNotificationsAsked() {
+        app.appScope.launch { app.container.settings.update { it.copy(askedNotifications = true) } }
+    }
 
     /** Si se oye voz ahora; ver [com.woicerec.app.audio.VoiceMonitor]. */
     fun voice() = app.container.voiceMonitor.voice()

@@ -8,18 +8,20 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.woicerec.app.R
+import com.woicerec.app.AppActivity
 import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.ui.theme.colorSchemeOutsideApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
 class RecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val session by lazy { (application as WoiceRecApp).container.session }
+    private val container by lazy { (application as WoiceRecApp).container }
+    private val session by lazy { container.session }
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastStartId = 0
     private var active = false
@@ -44,7 +47,9 @@ class RecordingService : Service() {
             NotificationChannel(CHANNEL, "Grabación en curso", NotificationManager.IMPORTANCE_LOW),
         )
         scope.launch {
-            session.ui.distinctUntilChangedBy { it.state to it.marks.size }.collect { ui ->
+            val changes = session.ui.distinctUntilChangedBy { it.state to it.marks.size }
+            // Los ajustes también cuentan: ahí está la paleta.
+            combine(changes, container.currentSettings) { _, _ -> session.ui.value }.collect { ui ->
                 if (ui.state != RecState.IDLE) {
                     active = true
                     manager.notify(NOTIFICATION_ID, notification(ui))
@@ -101,35 +106,20 @@ class RecordingService : Service() {
         super.onDestroy()
     }
 
-    private fun notification(ui: RecorderUi): Notification {
-        val paused = ui.state == RecState.PAUSED
-        val open = packageManager.getLaunchIntentForPackage(packageName)
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(if (paused) "Grabación en pausa" else "Grabando")
-            .setContentText(
-                when (ui.marks.size) {
-                    0 -> "Waudio"
-                    1 -> "1 marca"
-                    else -> "${ui.marks.size} marcas"
-                },
-            )
-            .setContentIntent(open?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) })
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(!paused)
-            .setUsesChronometer(!paused)
-            .setWhen(System.currentTimeMillis() - ui.elapsedMs)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                if (paused) R.drawable.ic_mic else R.drawable.ic_pause,
-                if (paused) "Reanudar" else "Pausar",
-                action(if (paused) ACTION_RESUME else ACTION_PAUSE),
-            )
-            .addAction(R.drawable.ic_flag, "Marcar", action(ACTION_MARK))
-            .addAction(R.drawable.ic_stop, "Detener", action(ACTION_STOP))
-            .build()
+    private fun notification(ui: RecorderUi): Notification = RecordingNotification.build(
+        this, CHANNEL, ui, colorSchemeOutsideApp(this, container.currentSettings.value),
+        RecordingNotification.Actions(
+            toggle = action(if (ui.state == RecState.PAUSED) ACTION_RESUME else ACTION_PAUSE),
+            mark = action(ACTION_MARK),
+            stop = action(ACTION_STOP),
+            open = AppActivity.openIntent(this),
+        ),
+    )
+
+    /** Con el tema del sistema, los colores dependen del modo oscuro. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (active) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(session.ui.value))
     }
 
     private fun action(name: String) = PendingIntent.getService(

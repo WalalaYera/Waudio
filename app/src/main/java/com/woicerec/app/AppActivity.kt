@@ -1,5 +1,7 @@
 package com.woicerec.app
 
+import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -60,6 +62,15 @@ class AppActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        /** Vuelve a la app como estaba, desde una notificación. */
+        fun openIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+            context, 0,
+            Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     /** Audios enviados desde el menú Compartir de otra app. */

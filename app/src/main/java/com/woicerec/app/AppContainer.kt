@@ -7,10 +7,12 @@ import android.widget.Toast
 import com.woicerec.app.audio.AudioImporter
 import com.woicerec.app.audio.AudioPlayer
 import com.woicerec.app.audio.AudioRecorder
+import com.woicerec.app.audio.NowPlaying
 import com.woicerec.app.audio.RecordingSession
 import com.woicerec.app.audio.VoiceMonitor
 import com.woicerec.app.audio.WavFile
 import com.woicerec.app.data.AppDatabase
+import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.BackdropPhoto
 import com.woicerec.app.data.Recording
 import com.woicerec.app.data.RecordingRepository
@@ -27,7 +29,10 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,6 +42,10 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
 
     val recordings = RecordingRepository(db.recordingDao())
     val settings = SettingsRepository(context)
+    /** Los últimos ajustes leídos, para las notificaciones, que no pueden esperar. */
+    val currentSettings = settings.settings.stateIn(appScope, SharingStarted.Eagerly, AppSettings())
+    /** Lo que se está reproduciendo; null si no hay nada. */
+    val nowPlaying = MutableStateFlow<NowPlaying?>(null)
     private val importer = AudioImporter(context)
     val models = ModelManager(context)
 

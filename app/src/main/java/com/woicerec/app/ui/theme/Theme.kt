@@ -1,6 +1,7 @@
 package com.woicerec.app.ui.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +62,18 @@ fun colorSchemeFor(context: Context, s: AppSettings, dark: Boolean): ColorScheme
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     s.palette == AppPalette.CUSTOM -> paletteScheme(s.customMain, s.customAccent, dark)
     else -> paletteScheme(s.palette, dark)
+}
+
+/** Los mismos colores de la app, para lo que se dibuja fuera de ella, como las notificaciones. */
+fun colorSchemeOutsideApp(context: Context, s: AppSettings): ColorScheme {
+    val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    val dark = when (s.theme) {
+        ThemeMode.SYSTEM -> night == Configuration.UI_MODE_NIGHT_YES
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val base = colorSchemeFor(context, s, dark)
+    return if (dark && s.amoled) base.toAmoled() else base
 }
 
 @Composable

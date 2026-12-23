@@ -31,7 +31,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Cronómetro | ✅ | También en la navegación si se graba desde otra pantalla |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
 | Marcas durante la grabación | ✅ | Botón Marcar y notificación; al grabar, una tabla muestra el tiempo desde la marca anterior y el tiempo en la grabación (`ui/recorder/MarksTable.kt`); en el reproductor, tocar una marca salta ahí |
-| Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener |
+| Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener, con los colores de la paleta (`RecordingNotification.kt`). El permiso se pide al grabar aunque el micrófono ya esté concedido: antes, quien venía de una versión anterior nunca la veía. Límite: ~12 h |
 | Ondas alrededor del botón de grabar: flor con voz, estrella con sonido sin voz | ✅ | `ui/recorder/RecordButton.kt` y `audio/VoiceMonitor.kt` (Silero VAD en vivo, solo con la pantalla visible). Antes de Android 10 siempre es flor |
 | ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
 | Formato de grabación: M4A o WAV | ✅ | Ajustes → Grabación. `audio/WavRecorder.kt`; un WAV cortado de golpe se recupera al abrir la app |
@@ -55,6 +55,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Play/pausa, línea de tiempo deslizante, ±10 s | ✅ | `ui/player/Timeline.kt`: con color donde hay voz y gris en los silencios. Reemplaza la barra que la maqueta tenía en la biblioteca |
+| Reproducir con la pantalla apagada o en otra app, con −5 s, pausa y +5 s | ✅ | `audio/PlaybackService.kt` con `MediaSession`; también en la pantalla de bloqueo y audífonos. Desde Android 13 el sistema dibuja los controles y saca los colores de la portada, por eso la portada usa la paleta. En pausa se cierra a los 10 min; al salir del reproductor se detiene |
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
 | Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
@@ -121,6 +122,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Ícono de la app: 9 combinaciones de colores | ✅ | Ajustes → Logo. `logo/LogoIcon.kt`, un `activity-alias` por ícono: **nunca quitar ni renombrar uno publicado**, quien lo tenga elegido no podría abrir la app. Android no permite colores libres en el ícono real. Bosque y naranjo por defecto desde 0.15.1, en el alias original `.MainActivity` |
 | Logo con colores libres | ✅ | Ajustes → Logo → Tus colores. Es un acceso en la pantalla de inicio (`logo/LogoShortcut.kt`), no reemplaza al ícono |
 | Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad deslizante | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
+| Permisos: micrófono, notificaciones, segundo plano e instalar actualizaciones | ✅ | Ajustes → Permisos (`ui/settings/PermissionCards.kt`): muestra cuáles faltan y los vuelve a pedir; si Android ya no pregunta, abre los ajustes del teléfono. El de segundo plano lleva a la ficha de la app, sin el permiso de exención directa, que Play restringe |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
 | Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón, verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |

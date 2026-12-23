@@ -52,22 +52,25 @@ fun RecorderScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+    fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         // La notificación es opcional: sin ese permiso se graba igual.
-        if (result[Manifest.permission.RECORD_AUDIO] == true) vm.start()
+        if (granted(Manifest.permission.RECORD_AUDIO)) vm.start()
     }
     LaunchedEffect(Unit) { vm.saved.collect { onSaved() } }
     val onRecord = {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        if (granted) vm.start() else {
-            permission.launch(
-                buildList {
-                    add(Manifest.permission.RECORD_AUDIO)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-                }.toTypedArray(),
-            )
+        val missing = buildList {
+            if (!granted(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
+            // Aparte del micrófono: quien lo dio en una versión anterior nunca vio esta pregunta.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !vm.askedNotifications &&
+                !granted(Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+                vm.markNotificationsAsked()
+            }
         }
+        if (missing.isEmpty()) vm.start() else request.launch(missing.toTypedArray())
     }
 
     val settings by vm.settings.collectAsStateWithLifecycle(null)

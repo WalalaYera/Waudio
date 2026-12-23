@@ -82,6 +82,8 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val noiseModel: NoiseModel = NoiseModel.FAST,
     val noiseLevel: NoiseLevel = NoiseLevel.OFF,
+    /** Ya se pidió permiso para las notificaciones; no se insiste. */
+    val askedNotifications: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -112,6 +114,7 @@ class SettingsRepository(private val context: Context) {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val noiseModel = stringPreferencesKey("noise_model")
         val noiseLevel = stringPreferencesKey("noise_level")
+        val askedNotifications = booleanPreferencesKey("asked_notifications")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -140,6 +143,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.onboardingDone] = s.onboardingDone
             prefs[Keys.noiseModel] = s.noiseModel.name
             prefs[Keys.noiseLevel] = s.noiseLevel.name
+            prefs[Keys.askedNotifications] = s.askedNotifications
         }
     }
 
@@ -171,6 +175,7 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
             noiseModel = enumOr(this[Keys.noiseModel], d.noiseModel),
             noiseLevel = enumOr(this[Keys.noiseLevel], d.noiseLevel),
+            askedNotifications = this[Keys.askedNotifications] ?: d.askedNotifications,
         )
     }
 

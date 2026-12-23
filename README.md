@@ -85,7 +85,7 @@ Hay tres modelos para elegir. Se usan en su versión comprimida (int8):
 | Función | Mecanismo |
 |---|---|
 | M4A o WAV, en tres calidades (16, 44,1 y 48 kHz) | `MediaRecorder` para M4A y `AudioRecord` para WAV. Un WAV cortado de golpe se repara al abrir la app |
-| Seguir con la pantalla apagada o en otra app | Servicio en primer plano, con notificación para pausar, marcar y detener |
+| Seguir con la pantalla apagada o en otra app | Servicio en primer plano, con una notificación para pausar, marcar y detener que usa los colores de tu paleta |
 | Marcas | Guardan el momento exacto. Al reproducir, tocarlas salta a ese punto |
 | Ondas que reaccionan al sonido | Siguen el volumen del micrófono. Con voz forman una flor; con otros sonidos, una estrella (desde Android 10, con Silero VAD en vivo) |
 | Importar audio y video | Botón **+** o menú Compartir de otras apps |
@@ -99,6 +99,7 @@ Hay tres modelos para elegir. Se usan en su versión comprimida (int8):
 | Solo voz | Salta los tramos en los que no se detectó voz |
 | Reducir ruido (suave o fuerte) | [GTCRN](https://github.com/Xiaobin-Rong/gtcrn) (rápido) o [DPDFNet2](https://github.com/ceva-ip/DPDFNet) (mayor calidad) estiman el ruido y lo restan mientras suena. El archivo no se modifica |
 | Velocidad de 0,75× a 2× | Reproductor Media3 |
+| Seguir con la pantalla apagada | Servicio en primer plano, con controles en las notificaciones y la pantalla de bloqueo: pausar y saltar 5 s |
 | Búsqueda | Revisa títulos y transcripciones sin distinguir tildes, y abre el audio en la frase encontrada |
 | Corregir el texto | Mantén presionada una burbuja. Si vuelves a transcribir, avisa antes de perder los cambios |
 | Exportar | TXT y Markdown, con o sin tiempos, y SRT para subtítulos. Se puede compartir o guardar como archivo |

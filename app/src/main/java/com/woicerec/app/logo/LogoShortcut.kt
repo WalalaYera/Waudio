@@ -36,6 +36,21 @@ object LogoShortcut {
         }
     }
 
+    /** El logo cuadrado y a sangre, sin el margen de los íconos adaptables. */
+    fun cover(context: Context, back: Int, string: Int): Bitmap {
+        val side = 320
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(back)
+        ContextCompat.getDrawable(context, R.drawable.logo_monocromo)!!.mutate().run {
+            setTint(string)
+            // Se ven 72 de los 108 de su lienzo.
+            setBounds(-side / 4, -side / 4, side + side / 4, side + side / 4)
+            draw(canvas)
+        }
+        return bitmap
+    }
+
     /** Lienzo de ícono adaptable: 108 dp, del que cada teléfono muestra la parte central. */
     internal fun draw(context: Context, back: Int, string: Int): Bitmap {
         val side = (108 * context.resources.displayMetrics.density).toInt()

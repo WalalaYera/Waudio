@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.woicerec.app.audio.NowPlaying
+import com.woicerec.app.audio.PlaybackService
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.RecordingWithSegments
@@ -44,10 +46,13 @@ data class PlaybackUi(
 
 enum class NoiseWarning { FAILED, TOO_SLOW }
 
-class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long) : ViewModel() {
+class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long) :
+    ViewModel(), NowPlaying.Control {
     private val c = app.container
     private val player = c.audioPlayer()
     private var ticker: Job? = null
+    /** Ya se reprodujo algo: los controles de fuera de la app se muestran. */
+    private var shown = false
 
     val recording: StateFlow<RecordingWithSegments?> =
         c.recordings.observe(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -71,42 +76,71 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
             player.load(
                 rec.recording.filePath,
                 onReady = { duration -> _ui.update { it.copy(durationMs = duration) } },
-                onStopped = { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) } },
+                onStopped = { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) }; publish() },
+                onPlaying = ::onPlaying,
             )
             if (startMs > 0) seekTo(startMs)
         }
         viewModelScope.launch { settings.collect { player.setNoise(it.noiseLevel, it.noiseModel) } }
     }
 
-    fun togglePlay() {
-        if (player.isPlaying) {
-            player.pause(); stopTicker()
-        } else {
-            player.play(); startTicker()
-        }
-        _ui.update { it.copy(playing = player.isPlaying) }
+    fun togglePlay() = if (player.isPlaying) pause() else play()
+
+    override fun play() = player.play()
+
+    override fun pause() = player.pause()
+
+    private fun onPlaying(playing: Boolean) {
+        if (playing) startTicker() else stopTicker()
+        _ui.update { it.copy(playing = playing, positionMs = player.positionMs) }
+        if (playing) shown = true
+        publish()
+        // Si Android no lo permite, el audio suena igual, solo que sin controles fuera de la app.
+        if (playing) runCatching { PlaybackService.start(app) }
     }
 
-    fun seekTo(ms: Long) {
+    /** Actualiza los controles de fuera de la app, que aparecen con la primera reproducción. */
+    private fun publish() {
+        if (!shown) return
+        val now = _ui.value
+        c.nowPlaying.value = NowPlaying(
+            title = recording.value?.recording?.title.orEmpty(),
+            durationMs = now.durationMs,
+            positionMs = now.positionMs,
+            playing = now.playing,
+            speed = now.speed,
+            control = this,
+        )
+    }
+
+    private fun release() {
+        stopTicker()
+        shown = false
+        if (c.nowPlaying.value?.control === this) c.nowPlaying.value = null
+        player.release()
+    }
+
+    override fun seekTo(ms: Long) {
         val clamped = ms.coerceIn(0, _ui.value.durationMs)
         player.seekTo(clamped)
         _ui.update { it.copy(positionMs = clamped) }
+        publish()
     }
 
-    fun skip(deltaMs: Long) = seekTo(_ui.value.positionMs + deltaMs)
+    override fun skip(deltaMs: Long) = seekTo(_ui.value.positionMs + deltaMs)
 
     fun cycleSpeed() {
         val next = SPEEDS[(SPEEDS.indexOf(_ui.value.speed) + 1) % SPEEDS.size]
         player.setSpeed(next)
-        _ui.update { it.copy(speed = next) }
+        _ui.update { it.copy(speed = next, positionMs = player.positionMs) }
+        publish()
     }
 
     fun rename(title: String) = viewModelScope.launch { c.recordings.rename(id, title) }
 
     /** Detiene la reproducción, borra audio y transcripción, y avisa al terminar. */
     fun delete(onDone: () -> Unit) {
-        stopTicker()
-        player.release()
+        release()
         viewModelScope.launch {
             c.recordings.delete(id)
             onDone()
@@ -146,8 +180,10 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
         ticker = viewModelScope.launch {
             while (isActive) {
                 var pos = player.positionMs
+                val real = pos
                 if (_ui.value.voiceOnly) pos = skipNonSpeech(pos)
                 _ui.update { it.copy(positionMs = pos, noiseWarning = noiseWarning(it.speed)) }
+                if (pos != real) publish()
                 delay(100)
             }
         }
@@ -171,10 +207,7 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
 
     private fun stopTicker() { ticker?.cancel(); ticker = null }
 
-    override fun onCleared() {
-        stopTicker()
-        player.release()
-    }
+    override fun onCleared() = release()
 
     companion object {
         /** Sobre esto el audio empieza a cortarse, porque decodificar también toma tiempo. */
