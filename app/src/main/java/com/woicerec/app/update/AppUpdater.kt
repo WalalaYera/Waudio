@@ -34,7 +34,7 @@ sealed interface UpdateState {
 
 /**
  * Busca versiones nuevas en las Releases de GitHub y descarga el APK. Solo se conecta cuando el
- * usuario lo pide. Android instala el archivo únicamente si trae la misma firma que la app.
+ * usuario lo pide. El SHA-256 detecta descargas dañadas; [ApkVerifier], archivos de otra persona.
  */
 class AppUpdater(private val context: Context, private val releasesUrl: String = RELEASES_URL) {
 
@@ -90,6 +90,10 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
             if (hash != release.sha256) {
                 apk.delete()
                 throw UpdateException("La descarga llegó dañada. Inténtalo de nuevo.")
+            }
+            if (!ApkVerifier(context).isOurs(apk)) {
+                apk.delete()
+                throw UpdateException("La actualización no trae la firma de Waudio y se borró por seguridad. No la instales desde otro lugar.")
             }
             _state.value = UpdateState.Ready(release, apk)
         }

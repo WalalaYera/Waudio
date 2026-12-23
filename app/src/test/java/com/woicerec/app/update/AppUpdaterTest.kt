@@ -1,6 +1,7 @@
 package com.woicerec.app.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,5 +23,20 @@ class AppUpdaterTest {
         assertNull(newestAfter("0.14.0", all))
         assertNull(newestAfter("0.15.0", all))
         assertNull(newestAfter("0.13.0", emptyList()))
+    }
+
+    @Test
+    fun `solo acepta el mismo paquete con la misma firma`() {
+        fun ok(pkg: String?, update: Set<String>, installed: Set<String> = setOf("a")) =
+            isTrustedUpdate("com.woicerec.app", installed, pkg, update)
+        assertTrue(ok("com.woicerec.app", setOf("a")))
+        assertFalse("otra app disfrazada", ok("com.falsa.app", setOf("a")))
+        assertFalse("firma ajena", ok("com.woicerec.app", setOf("b")))
+        assertFalse("sin firma", ok("com.woicerec.app", emptySet()))
+        assertFalse("no se pudo leer la firma instalada", ok("com.woicerec.app", setOf("a"), emptySet()))
+        assertFalse("sin paquete", ok(null, setOf("a")))
+        // Al cambiar de llave, la versión nueva trae las dos; después ya no sirve la antigua sola.
+        assertTrue(ok("com.woicerec.app", setOf("a", "b")))
+        assertFalse(ok("com.woicerec.app", setOf("a"), installed = setOf("b")))
     }
 }

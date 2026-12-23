@@ -121,7 +121,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Fondo decorativo: patrón (Fiestas, Jaguar, Gatitos, Perritos) o foto propia, con intensidad deslizante | ✅ | Ajustes → Apariencia. `ui/Backdrop.kt`, `data/BackdropPhoto.kt`; la foto es una copia reducida dentro de la app y no va a la copia de seguridad. "Liso" por defecto |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
-| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón y verifica el SHA-256. Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
+| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón, verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
 | Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
 
@@ -130,7 +130,23 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Función | Estado | Notas |
 |---|---|---|
 | APK por arquitectura, publicado como Release en GitHub | ✅ | Firmado con la llave de debug |
-| Firma propia y publicación en Play | ⬜ | |
+| Firma propia y publicación en Play | ⬜ | Obligatorio antes de difundir la app: ver la sección siguiente |
+
+### Antes de difundir la app: cambiar la llave de firma
+
+**Recordatorio pedido por el usuario (23-12-2026).** Si habla de publicar en Play, lanzar, compartir la app con más gente, firmas o llaves, recordárselo antes de cualquier otra cosa.
+
+- **Por qué:** las versiones se firman con la llave de desarrollo de Android, cuya contraseña es pública. Quien copie el archivo puede firmar actualizaciones falsas; si se pierde, no se puede actualizar a nadie.
+- **Riesgo del cambio:** publicar sin más un APK con otra llave deja a los usuarios actuales sin actualizaciones. Tendrían que desinstalar y perderían las grabaciones.
+
+Plan:
+
+1. Respaldar la llave actual, cifrada y fuera del repo. Sigue haciendo falta después del cambio.
+2. Crear la llave propia con contraseña fuerte, guardarla fuera del repo y respaldarla.
+3. Firmar con rotación de llaves (`apksigner rotate` y `apksigner sign --lineage`): la nueva para Android 9 o superior y la antigua para Android 8, que no admite rotación. Revisar `--rotation-min-sdk-version`, porque por defecto la rotación solo rige desde Android 13.
+4. `ApkVerifier` ya acepta una llave nueva si trae el historial de la anterior. Quienes tengan 0.14.4 o anterior dependen solo de la comprobación de Android.
+5. Probar la actualización en teléfonos reales, sin desinstalar, antes de publicarla.
+6. Para Play, revisar cómo se combina con Play App Signing: si Play firma con otra llave, quienes instalaron desde GitHub no podrán pasar a esa versión sin desinstalar.
 
 ## Diseño
 
