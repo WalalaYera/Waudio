@@ -3,7 +3,6 @@ package com.woicerec.app.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.woicerec.app.data.AppPalette
-import com.woicerec.app.data.BackdropStrength
 import com.woicerec.app.ui.recorder.loudness
 import com.woicerec.app.ui.recorder.markRows
 import com.woicerec.app.ui.recorder.waveShape
@@ -54,10 +53,10 @@ class DesignTest {
         for (p in AppPalette.entries) {
             val dark = paletteScheme(p, dark = true)
             for (s in listOf(paletteScheme(p, dark = false), dark, dark.toAmoled())) {
-                for (strength in BackdropStrength.entries) {
+                for (strength in listOf(0f, 0.5f, 1f)) {
                     // Los peores casos: una foto toda blanca, una toda negra y el trazo de un patrón.
-                    val backs = listOf(Color.White, Color.Black).map { over(s.surface, strength.photoVeil, it) } +
-                        over(s.primary, strength.patternAlpha, s.surface)
+                    val backs = listOf(Color.White, Color.Black).map { over(s.surface, photoVeil(strength), it) } +
+                        over(s.primary, patternAlpha(strength), s.surface)
                     for (back in backs) {
                         val r = contrast(s.onSurface, back)
                         assertTrue("$p $strength: $r", r >= 4.5f)

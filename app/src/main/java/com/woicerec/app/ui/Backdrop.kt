@@ -26,23 +26,14 @@ import androidx.core.content.ContextCompat
 import com.woicerec.app.R
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.data.AppBackdrop
-import com.woicerec.app.data.BackdropStrength
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Cuánto se nota un patrón. */
-internal val BackdropStrength.patternAlpha get() = when (this) {
-    BackdropStrength.SOFT -> 0.09f
-    BackdropStrength.MEDIUM -> 0.15f
-    BackdropStrength.STRONG -> 0.24f
-}
+/** Opacidad del patrón según la intensidad, de 0 a 1. */
+internal fun patternAlpha(strength: Float) = 0.04f + 0.26f * strength
 
 /** Cuánto del color de fondo cubre la foto: sin esto, los títulos no se leerían (ver DesignTest). */
-internal val BackdropStrength.photoVeil get() = when (this) {
-    BackdropStrength.SOFT -> 0.88f
-    BackdropStrength.MEDIUM -> 0.77f
-    BackdropStrength.STRONG -> 0.66f
-}
+internal fun photoVeil(strength: Float) = 0.94f - 0.28f * strength
 
 @get:DrawableRes
 private val AppBackdrop.pattern: Int? get() = when (this) {
@@ -57,7 +48,7 @@ private val AppBackdrop.pattern: Int? get() = when (this) {
 @Composable
 fun Backdrop(
     backdrop: AppBackdrop,
-    strength: BackdropStrength,
+    strength: Float,
     photo: String?,
     modifier: Modifier = Modifier,
     /** Tamaño del patrón; las muestras de Ajustes lo achican. */
@@ -71,7 +62,7 @@ fun Backdrop(
 }
 
 @Composable
-private fun Pattern(@DrawableRes res: Int, strength: BackdropStrength, scale: Float, modifier: Modifier) {
+private fun Pattern(@DrawableRes res: Int, strength: Float, scale: Float, modifier: Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
     // El azulejo se dibuja una vez y después solo se repite.
@@ -86,14 +77,14 @@ private fun Pattern(@DrawableRes res: Int, strength: BackdropStrength, scale: Fl
         }
     }
     val tint = ColorFilter.tint(MaterialTheme.colorScheme.primary)
-    Box(modifier.drawBehind { brush?.let { drawRect(it, alpha = strength.patternAlpha, colorFilter = tint) } })
+    Box(modifier.drawBehind { brush?.let { drawRect(it, alpha = patternAlpha(strength), colorFilter = tint) } })
 }
 
 @Composable
-private fun Photo(name: String, strength: BackdropStrength, modifier: Modifier) {
+private fun Photo(name: String, strength: Float, modifier: Modifier) {
     val photos = (LocalContext.current.applicationContext as WoiceRecApp).container.backdropPhoto
     val image by produceState<ImageBitmap?>(null, name) { value = photos.load(name)?.asImageBitmap() }
-    val veil = MaterialTheme.colorScheme.surface.copy(alpha = strength.photoVeil)
+    val veil = MaterialTheme.colorScheme.surface.copy(alpha = photoVeil(strength))
     Box(modifier) {
         image?.let {
             Image(

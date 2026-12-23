@@ -20,14 +20,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,12 +42,12 @@ import androidx.compose.ui.unit.sp
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.data.AppBackdrop
 import com.woicerec.app.data.AppSettings
-import com.woicerec.app.data.BackdropStrength
 import com.woicerec.app.ui.Backdrop
 import com.woicerec.app.ui.BouncyButton
 import com.woicerec.app.ui.ButtonText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Elige el fondo decorativo: un patrón o una foto propia. */
 @Composable
@@ -85,9 +92,17 @@ internal fun BackdropCard(s: AppSettings, set: ((AppSettings) -> AppSettings) ->
     }
     if (s.backdrop != AppBackdrop.NONE) {
         Column(Modifier.padding(top = 18.dp)) {
-            Choice("Intensidad del fondo", BackdropStrength.entries, s.backdropStrength, { it.label }) { v ->
-                set { it.copy(backdropStrength = v) }
-            }
+            // Copia local: guardar toma un instante y el control no debe saltar mientras se arrastra.
+            var strength by remember { mutableFloatStateOf(s.backdropStrength) }
+            CardTitle("Intensidad del fondo: ${(strength * 100).roundToInt()}%")
+            Slider(
+                value = strength,
+                onValueChange = { v ->
+                    strength = v
+                    set { it.copy(backdropStrength = v) }
+                },
+                modifier = Modifier.semantics { contentDescription = "Intensidad del fondo" },
+            )
         }
     }
 }
@@ -111,7 +126,7 @@ private fun Sample(b: AppBackdrop, s: AppSettings, modifier: Modifier, onClick: 
             contentAlignment = Alignment.Center,
         ) {
             // Más marcado que en la app: en una muestra tan chica casi no se vería.
-            Backdrop(b, BackdropStrength.STRONG, s.backdropPhoto, Modifier.fillMaxSize(), scale = 0.75f)
+            Backdrop(b, 0.9f, s.backdropPhoto, Modifier.fillMaxSize(), scale = 0.75f)
             if (b == AppBackdrop.PHOTO && s.backdropPhoto == null) Icon(Icons.Filled.Add, null)
         }
         Text(
@@ -132,9 +147,4 @@ private val AppBackdrop.label get() = when (this) {
     AppBackdrop.CATS -> "Gatitos"
     AppBackdrop.DOGS -> "Perritos"
     AppBackdrop.PHOTO -> "Tu foto"
-}
-private val BackdropStrength.label get() = when (this) {
-    BackdropStrength.SOFT -> "Suave"
-    BackdropStrength.MEDIUM -> "Media"
-    BackdropStrength.STRONG -> "Fuerte"
 }
