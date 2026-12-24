@@ -40,7 +40,7 @@ sealed interface ModelState {
 class ModelManager(context: Context) {
 
     private val root = File(context.filesDir, "models").also { r ->
-        // La identificación de hablantes se quitó en 0.6.0: liberar sus 30 MB.
+        // Se quitaron la identificación de hablantes (0.6.0, 30 MB) y Whisper-small (0.17.1, 375 MB).
         OBSOLETE.forEach { File(r, it).deleteRecursively() }
     }
 
@@ -121,7 +121,6 @@ class ModelManager(context: Context) {
     }
 
     companion object {
-        private const val HF = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main"
         private const val HF_PARAKEET =
             "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
 
@@ -139,17 +138,6 @@ class ModelManager(context: Context) {
             ),
         )
 
-        /** Whisper-small multilingüe, cuantizado a int8 (sherpa-onnx). 358 MB en total. */
-        val WHISPER_SMALL = DownloadableModel(
-            id = "whisper-small-int8",
-            label = "Whisper small (int8)",
-            files = listOf(
-                ModelFile("small-encoder.int8.onnx", "$HF/small-encoder.int8.onnx", 112_442_483),
-                ModelFile("small-decoder.int8.onnx", "$HF/small-decoder.int8.onnx", 262_226_114),
-                ModelFile("small-tokens.txt", "$HF/small-tokens.txt", 816_730),
-            ),
-        )
-
         /** Parakeet TDT 0.6b v3 de NVIDIA (25 idiomas europeos), int8. 672 MB en total. */
         val PARAKEET_V3 = DownloadableModel(
             id = "parakeet-tdt-0.6b-v3-int8",
@@ -164,13 +152,12 @@ class ModelManager(context: Context) {
 
         fun forAsr(model: AsrModel) = when (model) {
             AsrModel.CANARY_180M -> CANARY_180M
-            AsrModel.WHISPER_SMALL -> WHISPER_SMALL
             AsrModel.PARAKEET_V3 -> PARAKEET_V3
         }
 
         /** Modelos que ya no se usan; sus archivos se borran al iniciar. */
-        private val OBSOLETE = listOf("speaker-campplus")
+        private val OBSOLETE = listOf("speaker-campplus", "whisper-small-int8")
 
-        val ALL = listOf(CANARY_180M, PARAKEET_V3, WHISPER_SMALL)
+        val ALL = listOf(CANARY_180M, PARAKEET_V3)
     }
 }

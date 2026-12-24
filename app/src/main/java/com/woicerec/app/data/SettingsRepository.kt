@@ -49,10 +49,9 @@ enum class NoiseModel { FAST, QUALITY }
 
 /**
  * Modelo de transcripción. Medido en PC con 100 frases en español, palabras erradas en
- * audio limpio y con murmullo: Canary 4,4 y 13,7 %, Parakeet 2,9 y 11,8 %, Whisper-small
- * 5,3 y 23,6 %. Canary es el más liviano y el que viene por defecto.
+ * audio limpio y con murmullo: Canary 4,4 y 13,7 %, Parakeet 2,9 y 11,8 %. Canary es el más liviano y el que viene por defecto.
  */
-enum class AsrModel { CANARY_180M, PARAKEET_V3, WHISPER_SMALL }
+enum class AsrModel { CANARY_180M, PARAKEET_V3 }
 
 data class AppSettings(
     val font: TranscriptFont = TranscriptFont.SANS,
@@ -85,6 +84,9 @@ data class AppSettings(
     /** Ya se pidió permiso para las notificaciones; no se insiste. */
     val askedNotifications: Boolean = false,
 )
+
+/** Idiomas que la app ofrece para Canary. Hasta 0.17.0 también existía "auto", solo para Whisper. */
+val LANGUAGES = listOf("es", "en")
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -169,7 +171,7 @@ class SettingsRepository(private val context: Context) {
             quality = enumOr(this[Keys.quality], d.quality),
             format = enumOr(this[Keys.format], d.format),
             asrModel = enumOr(this[Keys.asrModel], d.asrModel),
-            language = this[Keys.language] ?: d.language,
+            language = this[Keys.language]?.takeIf { it in LANGUAGES } ?: d.language,
             autoTranscribe = this[Keys.autoTranscribe] ?: d.autoTranscribe,
             soundTags = this[Keys.soundTags] ?: d.soundTags,
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,

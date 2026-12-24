@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// sherpa-onnx (Whisper + Silero VAD sobre ONNX Runtime) no está en Maven Central.
+// sherpa-onnx (reconocimiento de voz y Silero VAD sobre ONNX Runtime) no está en Maven Central.
 // El AAR oficial pesa 55 MB, así que no va al repo: se descarga de la release de
 // GitHub la primera vez que se configura el proyecto y se verifica su SHA-256.
 val sherpaVersion = "2.0.4"
@@ -36,8 +36,8 @@ android {
         applicationId = "com.woicerec.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "0.17.0"
+        versionCode = 25
+        versionName = "0.17.1"
     }
 
     buildTypes {
@@ -62,7 +62,7 @@ android {
         compose = true
     }
     // Un APK por arquitectura. arm64: casi todos los teléfonos actuales. x86_64: emulador.
-    // Se omite armeabi-v7a: Whisper-small sería demasiado lento en esos equipos.
+    // Se omite armeabi-v7a: la transcripción sería demasiado lenta en esos equipos.
     splits {
         abi {
             isEnable = true

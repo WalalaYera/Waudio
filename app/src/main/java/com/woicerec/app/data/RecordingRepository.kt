@@ -13,7 +13,9 @@ class RecordingRepository(private val dao: RecordingDao) {
 
     suspend fun add(recording: Recording): Long = dao.insert(recording)
 
-    suspend fun update(recording: Recording) = dao.update(recording)
+    suspend fun setStatus(id: Long, status: AnalysisStatus, progress: Int = 0) = dao.setStatus(id, status, progress)
+
+    suspend fun setProgress(id: Long, progress: Int) = dao.setProgress(id, progress)
 
     /**
      * Análisis que quedaron a medias porque el sistema cerró la app (por ejemplo,
@@ -23,15 +25,9 @@ class RecordingRepository(private val dao: RecordingDao) {
 
     suspend fun filePaths(): List<String> = dao.filePaths()
 
-    suspend fun rename(id: Long, title: String) {
-        val r = dao.get(id) ?: return
-        dao.update(r.copy(title = title))
-    }
+    suspend fun rename(id: Long, title: String) = dao.setTitle(id, title)
 
-    suspend fun toggleFavorite(id: Long) {
-        val r = dao.get(id) ?: return
-        dao.update(r.copy(favorite = !r.favorite))
-    }
+    suspend fun toggleFavorite(id: Long) = dao.toggleFavorite(id)
 
     suspend fun addMarks(id: Long, positionsMs: List<Long>) =
         dao.insertMarks(positionsMs.map { Mark(recordingId = id, positionMs = it) })
@@ -42,15 +38,10 @@ class RecordingRepository(private val dao: RecordingDao) {
     /** Corrige el texto de una frase y rehace el resumen, que sale de las primeras. */
     suspend fun editPhrase(recordingId: Long, segmentId: Long, text: String) {
         dao.updateText(segmentId, text)
-        val r = dao.get(recordingId) ?: return
-        dao.update(r.copy(summary = summarize(dao.segments(recordingId))))
+        dao.setSummary(recordingId, summarize(dao.segments(recordingId)))
     }
 
-    suspend fun saveAnalysis(id: Long, segments: List<Segment>) {
-        dao.replaceSegments(id, segments)
-        val r = dao.get(id) ?: return
-        dao.update(r.copy(status = AnalysisStatus.DONE, progress = 100, summary = summarize(segments)))
-    }
+    suspend fun saveAnalysis(id: Long, segments: List<Segment>) = dao.finishAnalysis(id, segments, summarize(segments))
 
     /** Vista previa para la biblioteca: el comienzo de la transcripción. */
     private fun summarize(segments: List<Segment>): String? =

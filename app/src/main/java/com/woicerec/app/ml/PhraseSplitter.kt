@@ -63,7 +63,7 @@ object PhraseSplitter {
         }
     }
 
-    /** Une palabras respetando que los tokens de Whisper ya traen su espacio inicial. */
+    /** Une palabras sin duplicar el espacio que algunos modelos ya traen. */
     fun join(words: List<TimedWord>): String = words.joinToString(" ") { it.text.trim() }
 
     private fun breakLong(phrase: List<TimedWord>): List<List<TimedWord>> {

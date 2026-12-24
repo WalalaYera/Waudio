@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,12 +59,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +95,7 @@ import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.BouncyButton
 import com.woicerec.app.ui.ButtonGroup
+import com.woicerec.app.ui.ButtonText
 import com.woicerec.app.ui.CircleButton
 import com.woicerec.app.ui.DeleteDialog
 import com.woicerec.app.ui.EditPhraseDialog
@@ -102,6 +107,7 @@ import com.woicerec.app.ui.formatDate
 import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.groupShape
 import com.woicerec.app.ui.theme.toFamily
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayerScreen(
@@ -121,6 +127,11 @@ fun PlayerScreen(
     var exporting by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val title = rec?.recording?.title.orEmpty()
+    val status = rec?.recording?.status
+    val segments = rec?.segments.orEmpty()
+    val shown = remember(segments) { segments.filter { it.kind == SegmentKind.SPEECH } }
+    // También si volver a transcribir falló o se interrumpió: la transcripción anterior sigue guardada.
+    val hasText = shown.isNotEmpty() && status != AnalysisStatus.PROCESSING
     if (renaming) {
         RenameDialog(title, onConfirm = { vm.rename(it); renaming = false }, onDismiss = { renaming = false })
     }
@@ -139,12 +150,13 @@ fun PlayerScreen(
         ExportDialog(title, render = vm::export, onDismiss = { exporting = false })
     }
 
+    val retranscribe = { if (segments.any { it.edited }) retranscribing = true else vm.analyze() }
+
     if (menu) {
-        val done = rec?.recording?.status == AnalysisStatus.DONE
         ActionSheet(
             title,
             buildList {
-                if (done && rec?.segments.orEmpty().any { it.kind == SegmentKind.SPEECH }) {
+                if (hasText) {
                     add("Copiar transcripción" to { copyText(context, vm.plainText()) })
                     add("Compartir como texto" to { shareText(context, title, vm.plainText()) })
                     add("Exportar archivo" to { exporting = true })
@@ -153,10 +165,8 @@ fun PlayerScreen(
                     rec?.recording?.let { TranscriptSharer.shareAudio(context, it.title, it.filePath) }
                 })
                 // Por ejemplo, tras cambiar de modelo o de idioma.
-                if (done && modelState is ModelState.Ready) {
-                    add("Volver a transcribir" to {
-                        if (rec?.segments.orEmpty().any { it.edited }) retranscribing = true else vm.analyze()
-                    })
+                if ((hasText || status == AnalysisStatus.DONE) && modelState is ModelState.Ready) {
+                    add("Volver a transcribir" to retranscribe)
                 }
                 add("Renombrar" to { renaming = true })
                 add("Borrar" to { deleting = true })
@@ -165,16 +175,19 @@ fun PlayerScreen(
         )
     }
 
-    val segments = rec?.segments.orEmpty()
-    val shown = remember(segments) { segments.filter { it.kind == SegmentKind.SPEECH } }
     val listState = rememberLazyListState()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     /** Frase que se veía al abrir la búsqueda: se empieza desde ahí y no desde el principio. */
     var searchFrom by rememberSaveable { mutableIntStateOf(0) }
-    val searchable = rec?.recording?.status == AnalysisStatus.DONE && shown.isNotEmpty()
-    val searching = searchOpen && searchable
+    val searching = searchOpen && hasText
+    /** La lista acompaña al audio hasta que el usuario la mueve para leer otra parte. */
+    var following by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) following = false }
+    }
+    val seekTo: (Long) -> Unit = { following = true; vm.seekTo(it) }
     val indexed = remember(shown, searching) { if (searching) shown.map { IndexedText(it.text) } else emptyList() }
     val matches = remember(indexed, query) { TextSearch.allMatches(indexed, query) }
     // Corregir una frase puede dejar menos coincidencias.
@@ -216,21 +229,41 @@ fun PlayerScreen(
                     )
                 }
             }
-            if (searchable) {
+            if (hasText) {
                 CircleButton(
                     "Buscar en la transcripción",
-                    { searchFrom = listState.firstVisibleItemIndex; searchOpen = true },
+                    { searchFrom = listState.firstVisibleItemIndex; following = false; searchOpen = true },
                 ) { Icon(Icons.Filled.Search, null) }
             }
             CircleButton("Más opciones", { menu = true }) { Icon(Icons.Filled.MoreVert, null) }
         }
 
         Column(Modifier.weight(1f)) {
-            val status = rec?.recording?.status
             val modelReady = modelState is ModelState.Ready
             when {
                 status == AnalysisStatus.PROCESSING ->
                     Placeholder("Transcribiendo… ${rec?.recording?.progress ?: 0}%")
+                hasText -> {
+                    if (status != AnalysisStatus.DONE) {
+                        PreviousTranscript(status == AnalysisStatus.FAILED, retranscribe.takeIf { modelReady })
+                    }
+                    Transcript(
+                        title = title,
+                        segments = shown,
+                        listState = listState,
+                        following = following,
+                        // Al buscar manda la coincidencia: seguir el audio la sacaría de la pantalla.
+                        searching = searching,
+                        matches = matches,
+                        currentMatch = currentMatch,
+                        positionMs = ui.positionMs,
+                        fontFamily = settings.font.toFamily(),
+                        fontScale = settings.fontScale,
+                        onSeek = seekTo,
+                        onFollow = { following = true },
+                        onEdit = { id, text -> vm.editPhrase(id, text) },
+                    )
+                }
                 status in listOf(AnalysisStatus.NEEDS_MODEL, AnalysisStatus.FAILED, AnalysisStatus.PENDING) ->
                     Column(Modifier.padding(24.dp)) {
                         Text(
@@ -246,22 +279,7 @@ fun PlayerScreen(
                             }
                         }
                     }
-                shown.isEmpty() ->
-                    Placeholder("No se detectó voz")
-                else -> Transcript(
-                    title = title,
-                    segments = shown,
-                    listState = listState,
-                    // Al buscar manda la coincidencia: seguir el audio la sacaría de la pantalla.
-                    follow = !searching,
-                    matches = matches,
-                    currentMatch = currentMatch,
-                    positionMs = ui.positionMs,
-                    fontFamily = settings.font.toFamily(),
-                    fontScale = settings.fontScale,
-                    onSeek = vm::seekTo,
-                    onEdit = { id, text -> vm.editPhrase(id, text) },
-                )
+                else -> Placeholder("No se detectó voz")
             }
         }
 
@@ -273,13 +291,30 @@ fun PlayerScreen(
             marks = rec?.marks.orEmpty(),
             noiseLevel = settings.noiseLevel,
             noiseModel = settings.noiseModel,
-            onSeek = vm::seekTo,
+            onSeek = seekTo,
             onToggle = vm::togglePlay,
-            onSkip = vm::skip,
+            onSkip = { following = true; vm.skip(it) },
             onSpeed = vm::cycleSpeed,
             onVoiceOnly = vm::toggleVoiceOnly,
             onNoise = { vm.cycleNoise() },
         )
+    }
+}
+
+/** Aviso sobre la transcripción: no se completó la última vez, y lo que se ve es la anterior. */
+@Composable
+private fun PreviousTranscript(failed: Boolean, onRetry: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (failed) "No se pudo volver a transcribir. Esta es la transcripción anterior."
+            else "No se terminó de volver a transcribir. Esta es la transcripción anterior.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        if (onRetry != null) TextButton(onClick = onRetry) { Text("Reintentar") }
     }
 }
 
@@ -336,28 +371,46 @@ private fun Transcript(
     segments: List<Segment>,
     listState: LazyListState,
     /** Desplazarse sola hasta la frase que suena. */
-    follow: Boolean,
+    following: Boolean,
+    searching: Boolean,
     matches: List<TextMatch>,
     currentMatch: TextMatch?,
     positionMs: Long,
     fontFamily: androidx.compose.ui.text.font.FontFamily,
     fontScale: Float,
     onSeek: (Long) -> Unit,
+    onFollow: () -> Unit,
     onEdit: (Long, String) -> Unit,
 ) {
     val byPhrase = remember(matches) { matches.groupBy { it.phrase } }
     val currentIndex = segments.indexOfFirst { positionMs in it.startMs until it.endMs }
-    LaunchedEffect(currentIndex) {
-        if (follow && currentIndex >= 0) listState.animateScrollToItem(currentIndex)
+    // En una pausa sigue contando la última frase, para que el botón no aparezca y desaparezca.
+    val lastIndex = segments.indexOfLast { it.startMs <= positionMs }.coerceAtLeast(0)
+    LaunchedEffect(currentIndex, following, searching) {
+        if (following && !searching && currentIndex >= 0) listState.animateScrollToItem(currentIndex)
     }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
-    ) {
-        itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
-            val active = i == currentIndex
-            Bubble(title, seg, highlight(seg.text, byPhrase[i].orEmpty(), currentMatch, active), active, fontFamily, fontScale, onSeek, onEdit)
+    val away by remember(lastIndex) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.let { v -> v.isNotEmpty() && v.none { it.index == lastIndex } } }
+    }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
+        ) {
+            itemsIndexed(segments, key = { _, s -> s.id }) { i, seg ->
+                val active = i == currentIndex
+                Bubble(title, seg, highlight(seg.text, byPhrase[i].orEmpty(), currentMatch, active), active, fontFamily, fontScale, onSeek, onEdit)
+            }
+        }
+        if (!following && !searching && away) {
+            BouncyButton(
+                { onFollow(); scope.launch { listState.animateScrollToItem(lastIndex) } },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                container = MaterialTheme.colorScheme.primary,
+                content = MaterialTheme.colorScheme.onPrimary,
+            ) { ButtonText("Volver a la frase actual", Modifier.padding(horizontal = 20.dp)) }
         }
     }
 }
@@ -450,6 +503,13 @@ private fun Controls(
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp), color = colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 16.dp, bottom = 16.dp)) {
+            if (ui.failed) {
+                Text(
+                    "No se pudo reproducir este audio. El archivo puede estar dañado.",
+                    color = colors.error,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                )
+            }
             Marks(marks, onSeek)
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Timeline(ui.positionMs, ui.durationMs, segments, marks, onSeek)

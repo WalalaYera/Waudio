@@ -268,10 +268,12 @@ private fun ActionRow(actions: List<Pair<String, () -> Unit>>, modifier: Modifie
 
 private fun meta(rec: Recording): String {
     val base = "${formatDate(rec.createdAt)} · ${formatDuration(rec.durationMs)}"
+    // Falló o se interrumpió al volver a transcribir: la transcripción anterior sigue ahí.
+    if (rec.summary != null && rec.status != AnalysisStatus.PROCESSING) return base
     return when (rec.status) {
         AnalysisStatus.PROCESSING -> "$base · procesando ${rec.progress}%"
-        AnalysisStatus.FAILED -> "$base · error al analizar"
-        AnalysisStatus.NEEDS_MODEL -> "$base · sin transcribir"
-        else -> base
+        AnalysisStatus.DONE -> base
+        AnalysisStatus.FAILED -> "$base · error al transcribir"
+        AnalysisStatus.NEEDS_MODEL, AnalysisStatus.PENDING -> "$base · sin transcribir"
     }
 }

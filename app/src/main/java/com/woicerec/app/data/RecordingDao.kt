@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,8 +21,22 @@ interface RecordingDao {
     @Insert
     suspend fun insert(recording: Recording): Long
 
-    @Update
-    suspend fun update(recording: Recording)
+    // Cada cambio toca solo su columna: guardar la fila entera mientras avanza la
+    // transcripción podía deshacer un cambio de nombre hecho en ese momento.
+    @Query("UPDATE recordings SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: Long, title: String)
+
+    @Query("UPDATE recordings SET favorite = NOT favorite WHERE id = :id")
+    suspend fun toggleFavorite(id: Long)
+
+    @Query("UPDATE recordings SET status = :status, progress = :progress WHERE id = :id")
+    suspend fun setStatus(id: Long, status: AnalysisStatus, progress: Int)
+
+    @Query("UPDATE recordings SET progress = :progress WHERE id = :id")
+    suspend fun setProgress(id: Long, progress: Int)
+
+    @Query("UPDATE recordings SET summary = :summary WHERE id = :id")
+    suspend fun setSummary(id: Long, summary: String?)
 
     @Query("UPDATE recordings SET status = 'PENDING', progress = 0 WHERE status = 'PROCESSING'")
     suspend fun resetInterrupted()
@@ -56,5 +69,13 @@ interface RecordingDao {
     suspend fun replaceSegments(recordingId: Long, segments: List<Segment>) {
         deleteSegments(recordingId)
         insertSegments(segments)
+    }
+
+    /** Todo o nada: así nunca quedan frases nuevas con el estado anterior. */
+    @Transaction
+    suspend fun finishAnalysis(id: Long, segments: List<Segment>, summary: String?) {
+        replaceSegments(id, segments)
+        setSummary(id, summary)
+        setStatus(id, AnalysisStatus.DONE, 100)
     }
 }

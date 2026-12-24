@@ -7,8 +7,10 @@ import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.data.Segment
 import com.woicerec.app.data.SegmentKind
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,15 +40,23 @@ class AnalysisPipeline(
 ) {
     /** De a una: así varias importaciones seguidas no compiten por memoria. */
     private val lock = Mutex()
+    /** Análisis en curso o en la fila. */
+    private val waiting = AtomicInteger()
 
     suspend fun analyze(recordingId: Long, settings: AppSettings) = withContext(Dispatchers.Default) {
         val rec = repository.get(recordingId) ?: return@withContext
         if (!models.isReady(ModelManager.forAsr(settings.asrModel))) {
-            repository.update(rec.copy(status = AnalysisStatus.NEEDS_MODEL, progress = 0))
+            repository.setStatus(recordingId, AnalysisStatus.NEEDS_MODEL)
             return@withContext
         }
-        repository.update(rec.copy(status = AnalysisStatus.PROCESSING, progress = 0))
-        lock.withLock { process(recordingId, rec.filePath, settings) }
+        repository.setStatus(recordingId, AnalysisStatus.PROCESSING)
+        waiting.incrementAndGet()
+        try {
+            lock.withLock { process(recordingId, rec.filePath, settings) }
+        } finally {
+            // El modelo ocupa entre 0,8 y 1,6 GB: sin nada más en la fila, se libera.
+            if (waiting.decrementAndGet() == 0) withContext(NonCancellable) { transcriber.release() }
+        }
     }
 
     private suspend fun process(recordingId: Long, path: String, settings: AppSettings) {
@@ -109,16 +119,14 @@ class AnalysisPipeline(
         } catch (e: Throwable) {
             // También OutOfMemoryError: mejor marcar el error que cerrar la app.
             Log.e("AnalysisPipeline", "Falló el análisis de $recordingId", e)
-            repository.get(recordingId)?.let { repository.update(it.copy(status = AnalysisStatus.FAILED)) }
+            repository.setStatus(recordingId, AnalysisStatus.FAILED)
         } finally {
             opened?.close()
             temp.delete()
         }
     }
 
-    private suspend fun setProgress(id: Long, p: Int) {
-        repository.get(id)?.let { repository.update(it.copy(progress = p)) }
-    }
+    private suspend fun setProgress(id: Long, p: Int) = repository.setProgress(id, p)
 
     private fun PcmFile.slice(span: TimeSpan): FloatArray =
         read(span.startMs * SAMPLE_RATE / 1000, span.endMs * SAMPLE_RATE / 1000)

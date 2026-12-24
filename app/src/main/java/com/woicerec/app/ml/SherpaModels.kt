@@ -7,7 +7,6 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
-import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -23,7 +22,7 @@ private val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
  * Corta en cada pausa de al menos [MIN_SILENCE_S]: así cada tramo es más o menos
  * una frase y casi siempre de un solo hablante. Los tramos largos sin pausa se
  * cortan a los [MAX_SPEECH_S]. Probado en PC: con tramos largos (15 s o más) y
- * dos voces, Whisper omite frases enteras; con tramos cortos no.
+ * dos voces, Whisper omitía frases enteras; con tramos cortos no.
  */
 class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 
@@ -80,7 +79,7 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
 }
 
 /**
- * Transcripción con Canary, Parakeet v3 o Whisper-small (int8) sobre sherpa-onnx. El modelo
+ * Transcripción con Canary o Parakeet v3 (int8) sobre sherpa-onnx. El modelo
  * se carga la primera vez que se usa y se mantiene en memoria hasta [release]. Solo
  * hay uno cargado a la vez: Parakeet usa cerca de 1,6 GB de RAM medido en PC.
  */
@@ -107,7 +106,7 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
             rec.decode(stream)
             val result = rec.getResult(stream)
             val words = when (model) {
-                AsrModel.CANARY_180M, AsrModel.WHISPER_SMALL -> emptyList()
+                AsrModel.CANARY_180M -> emptyList()
                 AsrModel.PARAKEET_V3 ->
                     TokenWords.join(result.tokens.toList(), result.timestamps, result.durations, offsetMs)
             }
@@ -120,10 +119,8 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
     private fun recognizerFor(model: AsrModel, language: String): OfflineRecognizer {
         val lang = when (model) {
             // Canary no detecta el idioma: hay que decírselo.
-            AsrModel.CANARY_180M -> if (language == "auto") "es" else language
+            AsrModel.CANARY_180M -> language
             AsrModel.PARAKEET_V3 -> ""
-            // "auto" = Whisper lo detecta (cadena vacía en sherpa-onnx).
-            AsrModel.WHISPER_SMALL -> if (language == "auto") "" else language
         }
         val key = Key(model, lang)
         recognizer?.let { if (loaded == key) return it }
@@ -135,7 +132,6 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
             modelConfig = when (model) {
                 AsrModel.CANARY_180M -> canaryConfig(lang)
-                AsrModel.WHISPER_SMALL -> whisperConfig(lang)
                 AsrModel.PARAKEET_V3 -> parakeetConfig()
             },
         )
@@ -161,21 +157,6 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
         )
     }
 
-    private fun whisperConfig(lang: String): OfflineModelConfig {
-        val m = ModelManager.WHISPER_SMALL
-        return OfflineModelConfig(
-            whisper = OfflineWhisperModelConfig(
-                encoder = models.file(m, "small-encoder.int8.onnx").absolutePath,
-                decoder = models.file(m, "small-decoder.int8.onnx").absolutePath,
-                language = lang,
-                task = "transcribe",
-            ),
-            tokens = models.file(m, "small-tokens.txt").absolutePath,
-            modelType = "whisper",
-            numThreads = threads,
-        )
-    }
-
     private fun parakeetConfig(): OfflineModelConfig {
         val m = ModelManager.PARAKEET_V3
         return OfflineModelConfig(
@@ -190,7 +171,7 @@ class SherpaTranscriber(private val models: ModelManager) : Transcriber {
         )
     }
 
-    suspend fun release() = lock.withLock {
+    override suspend fun release() = lock.withLock {
         recognizer?.release()
         recognizer = null
         loaded = null

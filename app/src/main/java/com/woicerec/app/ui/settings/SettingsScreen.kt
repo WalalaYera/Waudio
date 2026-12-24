@@ -47,6 +47,7 @@ import com.woicerec.app.R
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.AsrModel
+import com.woicerec.app.data.LANGUAGES
 import com.woicerec.app.data.AudioQuality
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
@@ -238,10 +239,7 @@ private fun transcription(s: AppSettings, set: SetSettings): List<SettingCard> =
             Note("Parakeet lo detecta solo.")
         } else {
             // Canary no tiene detección automática.
-            val canary = s.asrModel == AsrModel.CANARY_180M
-            val languages = if (canary) listOf("es", "en") else listOf("es", "en", "auto")
-            val language = if (canary && s.language == "auto") "es" else s.language
-            Choice("Idioma", languages, language, ::languageLabel) { v -> set { it.copy(language = v) } }
+            Choice("Idioma", LANGUAGES, s.language, ::languageLabel) { v -> set { it.copy(language = v) } }
         }
     },
 )
@@ -285,6 +283,7 @@ private fun help(set: SetSettings): List<SettingCard> = listOf(
         CardTitle("Privacidad")
         Note("Los audios y las transcripciones se quedan en tu teléfono y no entran en la copia de seguridad en la nube.")
     },
+    { LicensesCard() },
 )
 
 /** null hasta leer los ajustes, para no mostrar un instante los valores por defecto. */
@@ -349,22 +348,15 @@ private fun SettingsPage.summary(s: AppSettings): String = when (this) {
     SettingsPage.APPEARANCE -> "${s.palette.label} · ${s.theme.label}"
     SettingsPage.LOGO -> "Ícono de la app y acceso con tus colores"
     SettingsPage.RECORDING -> "${s.format.name} · Calidad ${s.quality.label.lowercase()}"
-    SettingsPage.TRANSCRIPTION -> when {
-        s.asrModel == AsrModel.PARAKEET_V3 -> s.asrModel.label
-        s.asrModel == AsrModel.CANARY_180M && s.language == "auto" -> "${s.asrModel.label} · ${languageLabel("es")}"
-        else -> "${s.asrModel.label} · ${languageLabel(s.language)}"
-    }
+    SettingsPage.TRANSCRIPTION ->
+        if (s.asrModel == AsrModel.PARAKEET_V3) s.asrModel.label else "${s.asrModel.label} · ${languageLabel(s.language)}"
     SettingsPage.NOISE -> if (s.noiseLevel == NoiseLevel.OFF) "Apagada" else "${s.noiseLevel.label} · ${s.noiseModel.label}"
     SettingsPage.PERMISSIONS -> permissionsSummary()
     SettingsPage.UPDATE -> "Buscar una versión nueva"
-    SettingsPage.HELP -> "Tutorial y privacidad"
+    SettingsPage.HELP -> "Tutorial, privacidad y licencias"
 }
 
-private fun languageLabel(code: String) = when (code) {
-    "es" -> "Español"
-    "en" -> "Inglés"
-    else -> "Automático"
-}
+private fun languageLabel(code: String) = if (code == "en") "Inglés" else "Español"
 
 private val TranscriptFont.label get() = when (this) {
     TranscriptFont.SANS, TranscriptFont.ROUNDED -> "Normal"
@@ -378,14 +370,12 @@ private val ThemeMode.label get() = when (this) {
 }
 private val AsrModel.label get() = when (this) {
     AsrModel.CANARY_180M -> "Canary"
-    AsrModel.WHISPER_SMALL -> "Whisper small"
     AsrModel.PARAKEET_V3 -> "Parakeet v3"
 }
 private val AsrModel.description get() = when (this) {
     AsrModel.CANARY_180M -> "Recomendado: el más liviano, y rápido. Español e inglés."
     AsrModel.PARAKEET_V3 ->
         "El más preciso y rápido en las pruebas en PC. Usa cerca de 1,6 GB de memoria: puede fallar en teléfonos modestos."
-    AsrModel.WHISPER_SMALL -> "Menos preciso y más lento. Sirve para otros idiomas."
 }
 
 val AudioQuality.label get() = when (this) {

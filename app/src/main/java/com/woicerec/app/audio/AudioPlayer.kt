@@ -34,6 +34,7 @@ class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppr
     private var onReady: (Long) -> Unit = {}
     private var onStopped: () -> Unit = {}
     private var onPlaying: (Boolean) -> Unit = {}
+    private var onError: () -> Unit = {}
     private var player: ExoPlayer? = build(context)
 
     private fun build(context: Context): ExoPlayer {
@@ -80,16 +81,24 @@ class AudioPlayer(context: Context, createSuppressor: (NoiseModel) -> NoiseSuppr
                     Log.e("AudioPlayer", "Falló la reproducción", error)
                     pause()
                     onStopped()
+                    onError()
                 }
             })
         }
     }
 
     /**
-     * [onReady] entrega la duración; [onStopped] avisa que terminó o que el archivo falló, y
-     * [onPlaying], que empezó o se pausó, también cuando lo decide Android.
+     * [onReady] entrega la duración; [onStopped] avisa que terminó o que el archivo falló;
+     * [onPlaying], que empezó o se pausó, también cuando lo decide Android, y [onError], que no se pudo leer.
      */
-    fun load(path: String, onReady: (Long) -> Unit, onStopped: () -> Unit, onPlaying: (Boolean) -> Unit) {
+    fun load(
+        path: String,
+        onReady: (Long) -> Unit,
+        onStopped: () -> Unit,
+        onPlaying: (Boolean) -> Unit,
+        onError: () -> Unit,
+    ) {
+        this.onError = onError
         this.onPlaying = onPlaying
         this.onReady = onReady
         this.onStopped = onStopped

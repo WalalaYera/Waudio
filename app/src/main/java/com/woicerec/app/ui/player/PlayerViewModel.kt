@@ -42,6 +42,8 @@ data class PlaybackUi(
     val voiceOnly: Boolean = false,
     /** Problema al reducir ruido, para mostrarlo en pantalla. */
     val noiseWarning: NoiseWarning? = null,
+    /** El audio no se pudo reproducir: archivo dañado o que ya no está. */
+    val failed: Boolean = false,
 )
 
 enum class NoiseWarning { FAILED, TOO_SLOW }
@@ -75,9 +77,10 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
             _ui.update { it.copy(durationMs = rec.recording.durationMs) }
             player.load(
                 rec.recording.filePath,
-                onReady = { duration -> _ui.update { it.copy(durationMs = duration) } },
+                onReady = { duration -> _ui.update { it.copy(durationMs = duration, failed = false) } },
                 onStopped = { stopTicker(); _ui.update { it.copy(playing = false, positionMs = 0) }; publish() },
                 onPlaying = ::onPlaying,
+                onError = { _ui.update { it.copy(failed = true) } },
             )
             if (startMs > 0) seekTo(startMs)
         }
