@@ -30,7 +30,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Pausar y reanudar | ✅ | |
 | Cronómetro | ✅ | También en la navegación si se graba desde otra pantalla |
 | Al detener: guardar en la biblioteca y transcribir | ✅ | Según el ajuste "Transcribir al terminar de grabar" |
-| Marcas durante la grabación | ✅ | Botón Marcar y notificación; al grabar, una tabla muestra el tiempo desde la marca anterior y el tiempo en la grabación (`ui/recorder/MarksTable.kt`); en el reproductor, tocar una marca salta ahí |
+| Marcas durante la grabación | ✅ | Botón Marcar y notificación; al grabar, una tabla muestra el tiempo desde la marca anterior y el tiempo en la grabación (`ui/recorder/MarksTable.kt`), bajo el cronómetro: el botón de detener baja con un leve rebote (decisión del usuario); en el reproductor, tocar una marca salta ahí |
 | Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener, con los colores de la paleta (`RecordingNotification.kt`). El permiso se pide al grabar aunque el micrófono ya esté concedido: antes, quien venía de una versión anterior nunca la veía. Límite: ~12 h |
 | Ondas alrededor del botón de grabar: flor con voz, estrella con sonido sin voz | ✅ | `ui/recorder/RecordButton.kt` y `audio/VoiceMonitor.kt` (Silero VAD en vivo, solo con la pantalla visible). Antes de Android 10 siempre es flor |
 | ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
@@ -63,7 +63,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
 | Buscar en la transcripción abierta, como en un PDF | ✅ | Lupa del encabezado; `ui/player/PlayerSearch.kt` y `TextSearch.allMatches`. Resalta todo, cuenta y salta con flechas, sin distinguir tildes. No mueve el audio: para escuchar se toca la frase. Una expresión partida entre dos burbujas no se encuentra |
-| Frase actual resaltada; tocar una frase salta a ese momento | ✅ | La lista sigue al audio hasta que se la mueve a mano; ahí aparece "Volver a la frase actual" |
+| Frase actual resaltada; tocar una frase salta a ese momento | ✅ | La lista sigue al audio hasta que se la mueve a mano; ahí aparece un botón con una flecha, hacia arriba o abajo según dónde esté la frase actual |
 | Aviso si el audio no se puede reproducir | ✅ | |
 | ~~Pestaña Sonidos~~ | ❌ | Quitada en 0.12.0 (aprobado por el usuario): estaba siempre vacía |
 | "Solo voz": saltar los tramos sin voz | ✅ | |

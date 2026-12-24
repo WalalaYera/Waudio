@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -111,6 +114,10 @@ fun RecorderScreen(
                 )
             }
         }
+        // Al crecer empuja el botón hacia abajo; el resorte lo hace llegar con un leve rebote.
+        Box(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = 0.5f, stiffness = 300f))) {
+            if (ui.marks.isNotEmpty()) MarksTable(ui.marks, Modifier.padding(top = 12.dp))
+        }
         RecordButton(
             state = ui.state,
             level = ui.levels.lastOrNull() ?: 0f,
@@ -148,15 +155,12 @@ fun RecorderScreen(
                         minHeight = 64.dp,
                     ) { ButtonText("Marcar") }
                 }
-                if (ui.marks.isEmpty()) {
-                    Text(
-                        "Puedes bloquear el teléfono: la grabación sigue.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    MarksTable(ui.marks)
-                }
+                Text(
+                    "Puedes bloquear el teléfono: la grabación sigue.",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
             }
             val warning = when {
                 ui.silenced -> "Otra app usa el micrófono o está bloqueado. La grabación sigue, pero en silencio."

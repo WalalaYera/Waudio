@@ -47,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -95,7 +97,6 @@ import com.woicerec.app.ml.ModelManager
 import com.woicerec.app.ml.ModelState
 import com.woicerec.app.ui.BouncyButton
 import com.woicerec.app.ui.ButtonGroup
-import com.woicerec.app.ui.ButtonText
 import com.woicerec.app.ui.CircleButton
 import com.woicerec.app.ui.DeleteDialog
 import com.woicerec.app.ui.EditPhraseDialog
@@ -392,6 +393,8 @@ private fun Transcript(
     val away by remember(lastIndex) {
         derivedStateOf { listState.layoutInfo.visibleItemsInfo.let { v -> v.isNotEmpty() && v.none { it.index == lastIndex } } }
     }
+    /** La frase actual quedó más arriba de lo que se ve. */
+    val above by remember(lastIndex) { derivedStateOf { listState.firstVisibleItemIndex > lastIndex } }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -405,12 +408,13 @@ private fun Transcript(
             }
         }
         if (!following && !searching && away) {
-            BouncyButton(
+            CircleButton(
+                "Volver a la frase actual",
                 { onFollow(); scope.launch { listState.animateScrollToItem(lastIndex) } },
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                 container = MaterialTheme.colorScheme.primary,
                 content = MaterialTheme.colorScheme.onPrimary,
-            ) { ButtonText("Volver a la frase actual", Modifier.padding(horizontal = 20.dp)) }
+            ) { Icon(if (above) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, Modifier.size(30.dp)) }
         }
     }
 }
