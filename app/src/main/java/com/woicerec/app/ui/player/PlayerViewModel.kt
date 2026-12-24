@@ -1,5 +1,8 @@
 package com.woicerec.app.ui.player
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -48,13 +51,17 @@ data class PlaybackUi(
 
 enum class NoiseWarning { FAILED, TOO_SLOW }
 
-class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long) :
+class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, private val startMs: Long?) :
     ViewModel(), NowPlaying.Control {
     private val c = app.container
     private val player = c.audioPlayer()
     private var ticker: Job? = null
     /** Ya se reprodujo algo: los controles de fuera de la app se muestran. */
     private var shown = false
+    /** La posición cambió desde la última vez que se guardó. */
+    private var moved = false
+    private var saving: Job? = null
+    private val saveLock = Mutex()
 
     val recording: StateFlow<RecordingWithSegments?> =
         c.recordings.observe(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -82,7 +89,11 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
                 onPlaying = ::onPlaying,
                 onError = { _ui.update { it.copy(failed = true) } },
             )
-            if (startMs > 0) seekTo(startMs)
+            val at = (startMs ?: rec.recording.positionMs).coerceIn(0, rec.recording.durationMs)
+            if (at > 0) {
+                player.seekTo(at)
+                _ui.update { it.copy(positionMs = at) }
+            }
         }
         viewModelScope.launch { settings.collect { player.setNoise(it.noiseLevel, it.noiseModel) } }
     }
@@ -97,6 +108,8 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
         if (playing) startTicker() else stopTicker()
         _ui.update { it.copy(playing = playing, positionMs = player.positionMs) }
         if (playing) shown = true
+        moved = true
+        if (!playing) savePosition()
         publish()
         // Si Android no lo permite, el audio suena igual, solo que sin controles fuera de la app.
         if (playing) runCatching { PlaybackService.start(app) }
@@ -116,7 +129,18 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
         )
     }
 
+    /** Guarda dónde quedó. Al terminar, la próxima vez empieza desde el principio. */
+    private fun savePosition() {
+        if (!moved) return
+        moved = false
+        val now = _ui.value
+        val at = if (now.positionMs > now.durationMs - END_MS) 0 else now.positionMs
+        // En el ámbito de la app, porque al salir esta pantalla ya no existe, y en orden.
+        app.appScope.launch(start = CoroutineStart.UNDISPATCHED) { saveLock.withLock { c.recordings.setPosition(id, at) } }
+    }
+
     private fun release() {
+        savePosition()
         stopTicker()
         shown = false
         if (c.nowPlaying.value?.control === this) c.nowPlaying.value = null
@@ -128,6 +152,10 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
         player.seekTo(clamped)
         _ui.update { it.copy(positionMs = clamped) }
         publish()
+        moved = true
+        // Al arrastrar la línea de tiempo llegan muchos cambios seguidos.
+        saving?.cancel()
+        saving = viewModelScope.launch { delay(1_000); savePosition() }
     }
 
     override fun skip(deltaMs: Long) = seekTo(_ui.value.positionMs + deltaMs)
@@ -168,6 +196,8 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
         app.appScope.launch { c.pipeline.analyze(id, settings.value) }
     }
 
+    fun cancelAnalysis() = c.pipeline.cancel(id)
+
     fun toggleVoiceOnly() = _ui.update { it.copy(voiceOnly = !it.voiceOnly) }
 
     /** Apagada -> Suave -> Fuerte. Se guarda en ajustes para la próxima vez. */
@@ -181,12 +211,16 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
     private fun startTicker() {
         stopTicker()
         ticker = viewModelScope.launch {
+            var ticks = 0
             while (isActive) {
                 var pos = player.positionMs
                 val real = pos
                 if (_ui.value.voiceOnly) pos = skipNonSpeech(pos)
                 _ui.update { it.copy(positionMs = pos, noiseWarning = noiseWarning(it.speed)) }
                 if (pos != real) publish()
+                // Cada pocos segundos, por si el sistema cierra la app.
+                moved = true
+                if (++ticks % 50 == 0) savePosition()
                 delay(100)
             }
         }
@@ -215,8 +249,10 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
     companion object {
         /** Sobre esto el audio empieza a cortarse, porque decodificar también toma tiempo. */
         const val MAX_NOISE_LOAD = 0.85f
+        /** A menos de esto del final se da por terminada. */
+        const val END_MS = 3_000L
         val SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-        fun factory(id: Long, startMs: Long): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(id: Long, startMs: Long?): ViewModelProvider.Factory = viewModelFactory {
             initializer { PlayerViewModel(app(), id, startMs) }
         }
     }

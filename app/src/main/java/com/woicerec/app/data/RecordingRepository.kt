@@ -27,6 +27,10 @@ class RecordingRepository(private val dao: RecordingDao) {
 
     suspend fun rename(id: Long, title: String) = dao.setTitle(id, title)
 
+    suspend fun setPosition(id: Long, positionMs: Long) = dao.setPosition(id, positionMs)
+
+    suspend fun waitingForModel(): List<Long> = dao.waitingForModel()
+
     suspend fun toggleFavorite(id: Long) = dao.toggleFavorite(id)
 
     suspend fun addMarks(id: Long, positionsMs: List<Long>) =

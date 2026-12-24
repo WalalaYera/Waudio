@@ -1,5 +1,10 @@
 package com.woicerec.app.ml
 
+import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
+import kotlin.coroutines.coroutineContext
+import java.util.concurrent.ConcurrentHashMap
 import android.util.Log
 import com.woicerec.app.data.AnalysisStatus
 import com.woicerec.app.data.AppSettings
@@ -42,17 +47,45 @@ class AnalysisPipeline(
     private val lock = Mutex()
     /** Análisis en curso o en la fila. */
     private val waiting = AtomicInteger()
+    private val jobs = ConcurrentHashMap<Long, Job>()
+
+    /** Detiene un análisis en curso o en la fila. Puede tardar lo que demore la frase actual. */
+    fun cancel(recordingId: Long) {
+        jobs[recordingId]?.cancel()
+    }
 
     suspend fun analyze(recordingId: Long, settings: AppSettings) = withContext(Dispatchers.Default) {
-        val rec = repository.get(recordingId) ?: return@withContext
+        // Ya está en curso o en la fila.
+        if (jobs.putIfAbsent(recordingId, coroutineContext.job) != null) return@withContext
+        try {
+            enqueue(recordingId, settings)
+        } finally {
+            jobs.remove(recordingId)
+        }
+    }
+
+    private suspend fun enqueue(recordingId: Long, settings: AppSettings) {
+        val rec = repository.get(recordingId) ?: return
         if (!models.isReady(ModelManager.forAsr(settings.asrModel))) {
             repository.setStatus(recordingId, AnalysisStatus.NEEDS_MODEL)
-            return@withContext
+            return
         }
-        repository.setStatus(recordingId, AnalysisStatus.PROCESSING)
         waiting.incrementAndGet()
         try {
+            repository.setStatus(recordingId, AnalysisStatus.PROCESSING)
             lock.withLock { process(recordingId, rec.filePath, settings) }
+        } catch (e: CancellationException) {
+            // Vuelve a como estaba; si ya tenía una transcripción, sigue guardada.
+            withContext(NonCancellable) {
+                if (repository.get(recordingId)?.status == AnalysisStatus.PROCESSING) {
+                    when (rec.status) {
+                        AnalysisStatus.DONE -> repository.setStatus(recordingId, AnalysisStatus.DONE, 100)
+                        AnalysisStatus.FAILED -> repository.setStatus(recordingId, AnalysisStatus.FAILED)
+                        else -> repository.setStatus(recordingId, AnalysisStatus.PENDING)
+                    }
+                }
+            }
+            throw e
         } finally {
             // El modelo ocupa entre 0,8 y 1,6 GB: sin nada más en la fila, se libera.
             if (waiting.decrementAndGet() == 0) withContext(NonCancellable) { transcriber.release() }
@@ -66,7 +99,8 @@ class AnalysisPipeline(
         val temp = File(tempDir, "$recordingId.pcm")
         var opened: PcmFile? = null
         try {
-            AudioDecoder.decodeToMono16k(path, temp)
+            val context = coroutineContext
+            AudioDecoder.decodeToMono16k(path, temp) { context.ensureActive() }
             val pcm = PcmFile(temp).also { opened = it }
             val totalMs = pcm.size * 1000L / SAMPLE_RATE
             val speech = vad.detect(pcm)

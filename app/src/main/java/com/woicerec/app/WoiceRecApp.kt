@@ -19,6 +19,8 @@ class WoiceRecApp : Application() {
             container.recordings.resetInterrupted()
             container.recoverRecordings()
             container.recordings.purgeTrash()
+            // Va al final: lo que empiece antes de resetInterrupted volvería a "sin transcribir".
+            container.transcribeWhenReady()
         }
     }
 }

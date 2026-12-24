@@ -46,6 +46,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Lista compacta: título, fecha y duración | ✅ | Sin etiquetas de colores (decisión del usuario) |
 | Flechita que despliega el resumen | ✅ | Son las primeras 140 letras de la transcripción, sin modelo |
 | Búsqueda por título | ✅ | Sin distinguir tildes |
+| Ordenar por fecha, nombre o duración | ✅ | Botón junto al buscador; se recuerda. `data/LibrarySort.kt`. La papelera va siempre por fecha de borrado |
 | Importar audio o video: botón Importar y menú Compartir de otras apps | ✅ | `audio/AudioImporter.kt`; los videos se guardan completos |
 | Favoritas (marcar y filtrar) | ✅ | |
 | Estado "procesando X%", "sin transcribir", "error" como texto | ✅ | |
@@ -59,6 +60,7 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Play/pausa, línea de tiempo deslizante, ±10 s | ✅ | `ui/player/Timeline.kt`: con color donde hay voz y gris en los silencios. Reemplaza la barra que la maqueta tenía en la biblioteca |
+| Seguir donde quedó al reabrir un audio | ✅ | Columna `positionMs`. Si se escuchó hasta el final, empieza de nuevo. Al abrir desde una búsqueda manda la frase encontrada |
 | Reproducir con la pantalla apagada o en otra app, con −5 s, pausa y +5 s | ✅ | `audio/PlaybackService.kt` con `MediaSession`; también en la pantalla de bloqueo y audífonos. Desde Android 13 el sistema dibuja los controles y saca los colores de la portada, por eso la portada usa la paleta. En pausa se cierra a los 10 min; al salir del reproductor se detiene |
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
@@ -91,6 +93,8 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Tiempos por palabra con Parakeet | ✅ | `ml/TokenWords.kt` une los tokens en palabras |
 | ~~Whisper turbo~~ | ❌ | Descartado: más lento, 2,3 GB de RAM y repite palabras en tramos largos |
 | Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla. Si ya tenía transcripción, se muestra la anterior con un aviso y un botón para reintentar |
+| Cancelar una transcripción en curso o en espera | ✅ | En el reproductor y en la fila desplegada de la biblioteca. Se detiene al terminar la frase actual; si ya había una transcripción, queda la anterior |
+| Transcribir lo pendiente al descargar el modelo | ✅ | `AppContainer.transcribeWhenReady`: solo lo que quedó en NEEDS_MODEL. Lo cancelado o interrumpido no se reintenta solo |
 | Liberar la memoria del modelo al terminar | ✅ | `AnalysisPipeline`: cuando no queda nada en la fila |
 | Audios largos sin agotar la memoria | ✅ | `ml/Pcm.kt`: el audio decodificado va a un archivo temporal (~115 MB por hora) |
 | ~~Análisis en segundo plano con WorkManager~~ | ❌ | Descartado por ahora (decisión del usuario). Si el sistema cierra la app, hay que relanzarlo a mano |
@@ -131,8 +135,9 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Permisos: micrófono, notificaciones, segundo plano e instalar actualizaciones | ✅ | Ajustes → Permisos (`ui/settings/PermissionCards.kt`): muestra cuáles faltan y los vuelve a pedir; si Android ya no pregunta, abre los ajustes del teléfono. El de segundo plano lleva a la ficha de la app, sin el permiso de exención directa, que Play restringe |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
-| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón, verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
-| Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
+| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub al tocar el botón o sola, una vez al día al abrir la app; verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
+| Aviso de versión nueva en la biblioteca | ✅ | `ui/library/UpdateBanner.kt`. "Ahora no" oculta el aviso de esa versión. Sin interruptor para apagar la búsqueda (decisión del usuario); Ajustes → Actualizaciones explica que consulta GitHub. No instalar sin preguntar mientras se use la llave de desarrollo |
+| Espacio usado: grabaciones, papelera, modelos y temporales | ✅ | Ajustes → Espacio usado (`ui/settings/StorageCards.kt`). Permite vaciar la papelera y borrar un modelo descargado que no es el elegido |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
 | Copia de seguridad manual: guardar y restaurar | ✅ | Ajustes → Copia de seguridad. ZIP con `waudio.json` y los audios (`data/BackupFile.kt`), sin cifrar y sin la papelera. Restaurar agrega lo que falta y no repite; reconoce cada grabación por fecha y duración. Si cambia el formato, subir `VERSION` y seguir leyendo las anteriores |
 
@@ -187,7 +192,7 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, reparación de M4A, espacio libre, copia de seguridad, línea de tiempo, contraste de las paletas y ondas del botón).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, reparación de M4A, espacio libre, copia de seguridad, línea de tiempo, orden de la biblioteca, contraste de las paletas y ondas del botón).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

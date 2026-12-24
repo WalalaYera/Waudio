@@ -1,5 +1,7 @@
 package com.woicerec.app.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -134,6 +136,15 @@ fun ButtonText(text: String, modifier: Modifier = Modifier) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Detiene una transcripción. Avisa que se tocó, porque puede tardar unos segundos en parar. */
+@Composable
+fun CancelAnalysisButton(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    var cancelling by remember { mutableStateOf(false) }
+    BouncyButton({ cancelling = true; onCancel() }, modifier) {
+        ButtonText(if (cancelling) "Cancelando…" else "Cancelar la transcripción", Modifier.padding(horizontal = 16.dp))
+    }
 }
 
 /** Un botón de un grupo unido. El elegido queda relleno y completamente redondo. */

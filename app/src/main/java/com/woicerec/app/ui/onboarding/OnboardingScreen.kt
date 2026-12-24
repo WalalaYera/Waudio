@@ -217,7 +217,7 @@ private fun ModelPage() {
         Spacer(Modifier.height(12.dp))
         Text(
             "Para convertir el audio en texto, la app necesita un modelo de inteligencia artificial que " +
-                "funciona dentro del teléfono. Se descarga una sola vez; después no usa internet.",
+                "funciona dentro del teléfono. Se descarga una sola vez; después transcribe sin internet.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

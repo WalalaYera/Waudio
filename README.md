@@ -19,7 +19,7 @@ Waudio es una grabadora de voz para Android que convierte tus audios en texto si
 
 - **Sin nube.** La transcripción y la reducción de ruido ocurren en el teléfono. El audio y el texto no se suben a ningún servidor.
 - **Sin pagos ni límites de minutos.** No hay suscripción, cuenta, publicidad ni cuota mensual de transcripción.
-- **Funciona sin conexión.** Internet solo se usa para descargar el modelo de transcripción y, cuando tú lo pides, las actualizaciones.
+- **Funciona sin conexión.** Internet solo se usa para descargar el modelo de transcripción y para las actualizaciones: la app revisa una vez al día, al abrirla, si hay una versión nueva, y la descarga solo si tú lo pides.
 - **Tu texto es tuyo.** Se puede corregir, copiar, compartir o exportar como TXT, Markdown o subtítulos SRT, para seguir trabajando en la app que prefieras.
 - **Escuchar es más cómodo.** Busca una palabra y salta a la frase, omite los silencios, cambia la velocidad o reduce el ruido sin tocar el archivo original.
 - **Se ve como tú quieras.** Paletas de uno o dos colores, colores propios, fondos ilustrados o con tu foto, y nueve íconos para elegir.
@@ -102,6 +102,8 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 | Buscar palabras en la transcripción abierta | Resalta las coincidencias y salta entre ellas, sin distinguir tildes |
 | Velocidad de 0,75× a 2× | Reproductor Media3 |
 | Seguir con la pantalla apagada | Servicio en primer plano, con controles en las notificaciones y la pantalla de bloqueo: pausar y saltar 5 s |
+| Orden de la biblioteca | Por fecha, nombre o duración |
+| Seguir donde quedó | Al reabrir un audio, continúa en el momento donde lo dejaste |
 | Papelera | Lo borrado se puede recuperar durante 30 días |
 | Búsqueda | Revisa títulos y transcripciones sin distinguir tildes, y abre el audio en la frase encontrada |
 | Corregir el texto | Mantén presionada una burbuja. Si vuelves a transcribir, avisa antes de perder los cambios |
@@ -121,7 +123,7 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 
 - **Permisos.** Micrófono para grabar, notificaciones para controlar la grabación, internet para descargar modelos y actualizaciones, e instalación de apps para actualizarse.
 - **Copia de seguridad.** Los audios y las transcripciones quedan fuera de la copia en la nube de Android; solo se respaldan los ajustes. En Ajustes → Copia de seguridad puedes guardar todo en un archivo ZIP y restaurarlo después, también en otro teléfono. Hazlo antes de desinstalar la app, porque ahí se borran las grabaciones. El ZIP no va cifrado.
-- **Actualizaciones.** Antes de instalar, la app verifica la huella SHA-256 del archivo, y que sea la misma app con la misma firma.
+- **Actualizaciones.** La búsqueda diaria consulta GitHub, que ve la dirección IP como cualquier sitio web; no se envía nada tuyo ni de tus grabaciones. Antes de instalar, la app verifica la huella SHA-256 del archivo, y que sea la misma app con la misma firma.
 
 ## Para desarrollar
 

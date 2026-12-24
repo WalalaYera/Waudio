@@ -58,6 +58,13 @@ interface RecordingDao {
     @Query("UPDATE recordings SET status = 'PENDING', progress = 0 WHERE status = 'PROCESSING'")
     suspend fun resetInterrupted()
 
+    @Query("UPDATE recordings SET positionMs = :positionMs WHERE id = :id")
+    suspend fun setPosition(id: Long, positionMs: Long)
+
+    /** Las que se quiso transcribir cuando faltaba el modelo. */
+    @Query("SELECT id FROM recordings WHERE status = 'NEEDS_MODEL' AND summary IS NULL AND deletedAt IS NULL ORDER BY createdAt DESC")
+    suspend fun waitingForModel(): List<Long>
+
     @Query("DELETE FROM recordings WHERE id = :id")
     suspend fun delete(id: Long)
 

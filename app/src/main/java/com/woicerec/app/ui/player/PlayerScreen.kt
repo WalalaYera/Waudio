@@ -1,5 +1,6 @@
 package com.woicerec.app.ui.player
 
+import com.woicerec.app.ui.CancelAnalysisButton
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
@@ -113,8 +114,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlayerScreen(
     recordingId: Long,
-    /** Momento donde empezar, por ejemplo la frase encontrada al buscar. */
-    startMs: Long,
+    /** Momento donde empezar, por ejemplo la frase encontrada al buscar; null para seguir donde quedó. */
+    startMs: Long?,
     onBack: () -> Unit,
     vm: PlayerViewModel = viewModel(key = "player-$recordingId", factory = PlayerViewModel.factory(recordingId, startMs)),
 ) {
@@ -242,8 +243,10 @@ fun PlayerScreen(
         Column(Modifier.weight(1f)) {
             val modelReady = modelState is ModelState.Ready
             when {
-                status == AnalysisStatus.PROCESSING ->
+                status == AnalysisStatus.PROCESSING -> Column {
                     Placeholder("Transcribiendo… ${rec?.recording?.progress ?: 0}%")
+                    CancelAnalysisButton(vm::cancelAnalysis, Modifier.padding(horizontal = 24.dp))
+                }
                 hasText -> {
                     if (status != AnalysisStatus.DONE) {
                         PreviousTranscript(status == AnalysisStatus.FAILED, retranscribe.takeIf { modelReady })

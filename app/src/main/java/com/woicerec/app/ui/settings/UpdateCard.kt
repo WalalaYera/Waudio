@@ -1,5 +1,6 @@
 package com.woicerec.app.ui.settings
 
+import com.woicerec.app.ui.isMetered
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,7 @@ internal fun UpdateCard() {
             }
             is UpdateState.Available -> {
                 Note("Hay una versión nueva: ${s.release.version}. Tus grabaciones se conservan.")
+                if (isMetered(LocalContext.current)) Note("Estás usando datos móviles. Conviene descargarla con Wi-Fi.")
                 Action("Descargar (${s.release.bytes / 1_000_000} MB)") { app.appScope.launch { updater.download() } }
             }
             is UpdateState.Downloading -> {

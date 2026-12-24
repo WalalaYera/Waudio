@@ -1,5 +1,16 @@
 package com.woicerec.app.ui.library
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.Box
+import com.woicerec.app.ui.CancelAnalysisButton
+import com.woicerec.app.update.UpdateState
+import com.woicerec.app.data.LibrarySort
+import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,13 +87,17 @@ import com.woicerec.app.ui.groupShape
 @Composable
 fun LibraryScreen(
     padding: PaddingValues,
-    /** Abre una grabación; el segundo valor es el momento donde empezar. */
-    onOpen: (Long, Long) -> Unit,
+    /** Abre una grabación; el segundo valor es el momento donde empezar, o null para seguir donde quedó. */
+    onOpen: (Long, Long?) -> Unit,
+    onUpdate: () -> Unit,
     vm: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val updater = (context.applicationContext as WoiceRecApp).container.updater
+    val update by updater.state.collectAsStateWithLifecycle()
+    val dismissed by updater.dismissed.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.import(it) }
 
     LazyColumn(
@@ -106,11 +121,18 @@ fun LibraryScreen(
                         content = MaterialTheme.colorScheme.onSecondaryContainer,
                     ) { Icon(Icons.Filled.Add, null) }
                 }
-                SearchField(query, vm::setQuery)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SearchField(query, vm::setQuery, Modifier.weight(1f))
+                    if (state.filter != LibraryFilter.TRASH) SortButton(state.sort, vm::setSort)
+                }
                 ButtonGroup(
                     LibraryFilter.entries.map { f -> GroupButton(f.label, state.filter == f, { vm.setFilter(f) }) },
                 )
             }
+        }
+        val newVersion = (update as? UpdateState.Available)?.release?.version
+        if (newVersion != null && newVersion != dismissed) {
+            item(key = "versión") { UpdateBanner(newVersion, onUpdate, onDismiss = { updater.dismiss(newVersion) }) }
         }
         val trash = state.filter == LibraryFilter.TRASH
         if (trash && state.items.isNotEmpty() && state.query.isBlank()) {
@@ -144,17 +166,35 @@ fun LibraryScreen(
                 rec,
                 shape = groupShape(i, state.items.size),
                 match = state.matches[rec.id],
-                onOpen = { onOpen(rec.id, state.matches[rec.id]?.startMs ?: 0L) },
+                onOpen = { onOpen(rec.id, state.matches[rec.id]?.startMs) },
                 onFavorite = { vm.toggleFavorite(rec.id) },
                 onRename = { vm.rename(rec.id, it) },
                 onDelete = { vm.delete(rec.id) },
+                onCancelAnalysis = { vm.cancelAnalysis(rec.id) },
             )
         }
     }
 }
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SortButton(sort: LibrarySort, onSelect: (LibrarySort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        CircleButton("Ordenar: ${sort.label.lowercase()}", { open = true }) { Icon(painterResource(R.drawable.ic_sort), null) }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            LibrarySort.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(s.label, fontWeight = if (s == sort) FontWeight.Bold else FontWeight.Normal) },
+                    trailingIcon = { if (s == sort) Icon(Icons.Filled.Check, "Elegido") },
+                    onClick = { open = false; onSelect(s) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val box = MaterialTheme.colorScheme.surfaceContainerHigh
     TextField(
         value = query,
@@ -174,7 +214,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 
@@ -188,6 +228,7 @@ private fun RecordingRow(
     onFavorite: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    onCancelAnalysis: () -> Unit,
 ) {
     var expanded by rememberSaveable(rec.id) { mutableStateOf(false) }
     var renaming by rememberSaveable(rec.id) { mutableStateOf(false) }
@@ -254,6 +295,9 @@ private fun RecordingRow(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (rec.status == AnalysisStatus.PROCESSING) {
+                        CancelAnalysisButton(onCancelAnalysis, Modifier.fillMaxWidth().padding(top = 14.dp))
+                    }
                     ActionRow(
                         listOf(
                             (if (rec.favorite) "Quitar favorita" else "Favorita") to onFavorite,

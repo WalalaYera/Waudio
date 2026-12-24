@@ -1,5 +1,8 @@
 package com.woicerec.app
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -54,6 +57,11 @@ class AppActivity : ComponentActivity() {
             WoiceRecTheme(s) {
                 Surface(Modifier.fillMaxSize()) {
                     if (s.onboardingDone) {
+                        val app = application as WoiceRecApp
+                        // También al volver a la app, que puede llevar días abierta.
+                        LifecycleEventEffect(Lifecycle.Event.ON_START) {
+                            app.appScope.launch { app.container.updater.checkDaily() }
+                        }
                         Backdrop(s.backdrop, s.backdropStrength, s.backdropPhoto, Modifier.fillMaxSize())
                         WoiceRecNavHost()
                     } else {

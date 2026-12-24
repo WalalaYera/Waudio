@@ -1,5 +1,8 @@
 package com.woicerec.app.ui.library
 
+import com.woicerec.app.ml.AnalysisPipeline
+import com.woicerec.app.data.SettingsRepository
+import com.woicerec.app.data.LibrarySort
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -34,6 +37,7 @@ enum class LibraryFilter(val label: String) { ALL("Todas"), FAVORITES("Favoritas
 data class LibraryState(
     val query: String = "",
     val filter: LibraryFilter = LibraryFilter.ALL,
+    val sort: LibrarySort = LibrarySort.NEWEST,
     val items: List<Recording> = emptyList(),
     /** Primera frase que coincide con la búsqueda, por grabación. */
     val matches: Map<Long, PhraseRow> = emptyMap(),
@@ -41,6 +45,8 @@ data class LibraryState(
 
 class LibraryViewModel(
     private val repo: RecordingRepository,
+    private val settings: SettingsRepository,
+    private val pipeline: AnalysisPipeline,
     private val importAudio: (List<Uri>) -> Unit,
 ) : ViewModel() {
 
@@ -60,8 +66,11 @@ class LibraryViewModel(
             }
         }
 
+    private val sorted: Flow<Pair<LibrarySort, List<Recording>>> =
+        combine(repo.observeAll(), settings.settings.map { it.librarySort }.distinctUntilChanged()) { all, sort -> sort to sort.sort(all) }
+
     val state: StateFlow<LibraryState> =
-        combine(repo.observeAll(), repo.observeTrash(), query, filter, phrases) { all, trash, q, f, ph ->
+        combine(sorted, repo.observeTrash(), query, filter, phrases) { (sort, all), trash, q, f, ph ->
             val matches = TextSearch.firstMatches(ph, q)
             val nq = TextSearch.normalize(q)
             val items = (if (f == LibraryFilter.TRASH) trash else all)
@@ -69,12 +78,14 @@ class LibraryViewModel(
                 .filter {
                     nq.isEmpty() || it.id in matches || nq in TextSearch.normalize(it.title)
                 }
-            LibraryState(q, f, items, matches)
+            LibraryState(q, f, sort, items, matches)
         }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
 
     fun setQuery(q: String) { _query.value = q }
     fun import(uris: List<Uri>) = importAudio(uris)
     fun setFilter(f: LibraryFilter) { filter.value = f }
+    fun setSort(sort: LibrarySort) = viewModelScope.launch { settings.update { it.copy(librarySort = sort) } }
+    fun cancelAnalysis(id: Long) = pipeline.cancel(id)
     fun toggleFavorite(id: Long) = viewModelScope.launch { repo.toggleFavorite(id) }
     fun rename(id: Long, title: String) = viewModelScope.launch { repo.rename(id, title) }
     fun delete(id: Long) = viewModelScope.launch { repo.moveToTrash(id) }
@@ -84,7 +95,7 @@ class LibraryViewModel(
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { app().container.let { LibraryViewModel(it.recordings, it::importAudio) } }
+            initializer { app().container.let { LibraryViewModel(it.recordings, it.settings, it.pipeline, it::importAudio) } }
         }
     }
 }

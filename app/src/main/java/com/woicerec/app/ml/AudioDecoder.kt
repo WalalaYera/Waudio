@@ -15,7 +15,7 @@ import java.nio.ByteOrder
  */
 object AudioDecoder {
 
-    fun decodeToMono16k(path: String, target: File) {
+    fun decodeToMono16k(path: String, target: File, checkActive: () -> Unit = {}) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         var writer: PcmWriter? = null
@@ -39,6 +39,7 @@ object AudioDecoder {
             var inputDone = false
             var outputDone = false
             while (!outputDone) {
+                checkActive()
                 if (!inputDone) {
                     val inIdx = c.dequeueInputBuffer(10_000)
                     if (inIdx >= 0) {

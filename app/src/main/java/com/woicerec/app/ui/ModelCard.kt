@@ -111,5 +111,5 @@ fun ModelCard(
     }
 }
 
-private fun isMetered(context: Context): Boolean =
+internal fun isMetered(context: Context): Boolean =
     (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered

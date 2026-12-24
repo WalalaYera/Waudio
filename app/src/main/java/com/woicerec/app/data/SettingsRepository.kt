@@ -86,6 +86,7 @@ data class AppSettings(
     val askedNotifications: Boolean = false,
     /** Cuándo se guardó la última copia de seguridad; 0 si nunca. */
     val lastBackupAt: Long = 0,
+    val librarySort: LibrarySort = LibrarySort.NEWEST,
 )
 
 /** Idiomas que la app ofrece para Canary. Hasta 0.17.0 también existía "auto", solo para Whisper. */
@@ -121,6 +122,7 @@ class SettingsRepository(private val context: Context) {
         val noiseLevel = stringPreferencesKey("noise_level")
         val askedNotifications = booleanPreferencesKey("asked_notifications")
         val lastBackupAt = longPreferencesKey("last_backup_at")
+        val librarySort = stringPreferencesKey("library_sort")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -151,6 +153,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.noiseLevel] = s.noiseLevel.name
             prefs[Keys.askedNotifications] = s.askedNotifications
             prefs[Keys.lastBackupAt] = s.lastBackupAt
+            prefs[Keys.librarySort] = s.librarySort.name
         }
     }
 
@@ -184,6 +187,7 @@ class SettingsRepository(private val context: Context) {
             noiseLevel = enumOr(this[Keys.noiseLevel], d.noiseLevel),
             askedNotifications = this[Keys.askedNotifications] ?: d.askedNotifications,
             lastBackupAt = this[Keys.lastBackupAt] ?: d.lastBackupAt,
+            librarySort = enumOr(this[Keys.librarySort], d.librarySort),
         )
     }
 

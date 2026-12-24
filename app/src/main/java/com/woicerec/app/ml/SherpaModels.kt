@@ -1,5 +1,7 @@
 package com.woicerec.app.ml
 
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import android.content.res.AssetManager
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
@@ -52,6 +54,7 @@ class SileroVad(private val assets: AssetManager) : VoiceActivityDetector {
         try {
             var from = 0L
             while (from + WINDOW <= pcm.size) {
+                coroutineContext.ensureActive()
                 val block = pcm.read(from, from + WINDOW * BLOCK)
                 var i = 0
                 while (i + WINDOW <= block.size) {

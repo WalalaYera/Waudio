@@ -1,5 +1,6 @@
 package com.woicerec.app.update
 
+import org.json.JSONObject
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -33,30 +34,71 @@ sealed interface UpdateState {
 }
 
 /**
- * Busca versiones nuevas en las Releases de GitHub y descarga el APK. Solo se conecta cuando el
- * usuario lo pide. El SHA-256 detecta descargas dañadas; [ApkVerifier], archivos de otra persona.
+ * Busca versiones nuevas en las Releases de GitHub: sola, una vez al día al abrir la app, o cuando
+ * el usuario lo pide. El APK solo se descarga si el usuario lo pide. El SHA-256 detecta descargas dañadas; [ApkVerifier], archivos de otra persona.
  */
 class AppUpdater(private val context: Context, private val releasesUrl: String = RELEASES_URL) {
 
     // El APK de una actualización anterior ya no sirve: libera ~50 MB.
     private val dir = File(context.cacheDir, "updates").also { it.deleteRecursively() }
 
-    private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
-    val state: StateFlow<UpdateState> = _state.asStateFlow()
-
     val installedVersion: String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+
+    /** Lo encontrado se guarda: así el aviso sigue ahí al volver a abrir la app, sin otra consulta. */
+    private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
+
+    private val _state = MutableStateFlow(savedState())
+    val state: StateFlow<UpdateState> = _state.asStateFlow()
+
+    private val _dismissed = MutableStateFlow(prefs.getString(DISMISSED, null))
+    /** Versión que el usuario prefirió no instalar por ahora. Su aviso no se repite. */
+    val dismissed: StateFlow<String?> = _dismissed.asStateFlow()
+
+    fun dismiss(version: String) {
+        prefs.edit().putString(DISMISSED, version).apply()
+        _dismissed.value = version
+    }
 
     suspend fun check() {
         val before = _state.value
         if (before is UpdateState.Checking || before is UpdateState.Downloading) return
-        _state.value = UpdateState.Checking
-        attempt {
-            // No se usa /releases/latest porque omite las versiones de prueba.
-            val json = open(releasesUrl).inputStream.use { it.readBytes().decodeToString() }
-            val newer = newestAfter(installedVersion, parseReleases(json))
-            _state.value = if (newer == null) UpdateState.UpToDate else UpdateState.Available(newer)
+        if (!_state.compareAndSet(before, UpdateState.Checking)) return
+        attempt { _state.value = findNewer() }
+    }
+
+    /** Busca sola si no lo ha hecho en el último día. Si falla no avisa: lo intenta en la próxima apertura. */
+    suspend fun checkDaily(now: Long = System.currentTimeMillis()) {
+        // Un valor negativo significa que se cambió la hora del teléfono.
+        if (now - prefs.getLong(LAST_CHECK, 0) in 0 until DAY_MS) return
+        val before = _state.value
+        if (before is UpdateState.Checking || before is UpdateState.Downloading || before is UpdateState.Ready) return
+        if (!_state.compareAndSet(before, UpdateState.Checking)) return
+        withContext(Dispatchers.IO) {
+            _state.value = try {
+                findNewer(now)
+            } catch (e: CancellationException) {
+                _state.value = before
+                throw e
+            } catch (e: Exception) {
+                Log.i(TAG, "No se pudo buscar una versión nueva", e)
+                before
+            }
         }
+    }
+
+    private fun findNewer(now: Long = System.currentTimeMillis()): UpdateState {
+        // No se usa /releases/latest porque omite las versiones de prueba.
+        val json = open(releasesUrl).inputStream.use { it.readBytes().decodeToString() }
+        val newer = newestAfter(installedVersion, parseReleases(json))
+        prefs.edit().putLong(LAST_CHECK, now).putString(FOUND, newer?.encode()).apply()
+        return if (newer == null) UpdateState.UpToDate else UpdateState.Available(newer)
+    }
+
+    private fun savedState(): UpdateState {
+        val saved = prefs.getString(FOUND, null)?.let(::decodeRelease)
+        val newer = newestAfter(installedVersion, listOfNotNull(saved)) ?: return UpdateState.Idle
+        return UpdateState.Available(newer)
     }
 
     suspend fun download() {
@@ -157,6 +199,10 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
 
     companion object {
         private const val TAG = "AppUpdater"
+        private const val DISMISSED = "dismissed"
+        private const val LAST_CHECK = "last_check"
+        private const val FOUND = "found"
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
 
         /** Debe ser un repositorio público: la app no lleva ninguna clave de GitHub. */
         private const val RELEASES_URL = "https://api.github.com/repos/WalalaYera/Waudio/releases?per_page=10"
@@ -180,6 +226,13 @@ private fun parseReleases(json: String): List<AppRelease> {
         )
     }
 }
+
+private fun AppRelease.encode(): String =
+    JSONObject().put("version", version).put("url", url).put("bytes", bytes).put("sha256", sha256).toString()
+
+private fun decodeRelease(json: String): AppRelease? = runCatching {
+    JSONObject(json).run { AppRelease(getString("version"), getString("url"), getLong("bytes"), getString("sha256")) }
+}.getOrNull()
 
 /** La versión más alta de [releases], si es más nueva que [installed]. */
 internal fun newestAfter(installed: String, releases: List<AppRelease>): AppRelease? =

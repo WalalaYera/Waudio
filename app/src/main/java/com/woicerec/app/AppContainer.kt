@@ -1,5 +1,16 @@
 package com.woicerec.app
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.woicerec.app.ml.ModelState
+import com.woicerec.app.data.sizeOf
+import com.woicerec.app.data.StorageUsage
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -78,6 +89,36 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
 
     /** Bytes libres para grabaciones. */
     fun freeSpace(): Long = context.filesDir.usableSpace
+
+    /** Mide el espacio cada vez que cambia la biblioteca. */
+    fun storageUsage(): Flow<StorageUsage> = combine(recordings.observeAll(), recordings.observeTrash()) { all, trash ->
+        fun size(list: List<Recording>) = list.sumOf { File(it.filePath).length() }
+        StorageUsage(
+            recordings = size(all),
+            recordingCount = all.size,
+            trash = size(trash),
+            trashCount = trash.size,
+            models = sizeOf(File(context.filesDir, "models")),
+            other = sizeOf(File(context.filesDir, "backdrop")) + sizeOf(context.cacheDir),
+            free = freeSpace(),
+        )
+    }.conflate().distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    /**
+     * Transcribe lo que quedó esperando el modelo, cuando el elegido termina de descargarse o se
+     * elige uno ya descargado. No termina: sigue atento mientras la app está abierta.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun transcribeWhenReady() {
+        settings.settings.map { it.asrModel }.distinctUntilChanged()
+            .flatMapLatest { models.state(ModelManager.forAsr(it)) }
+            .collect { state ->
+                if (state != ModelState.Ready) return@collect
+                val s = settings.settings.first()
+                // Cada una por separado, para poder cancelarlas; el análisis las hace de a una.
+                recordings.waitingForModel().forEach { id -> appScope.launch { pipeline.analyze(id, s) } }
+            }
+    }
 
     /** Agrega audios de otras apps a la biblioteca y los transcribe. Sigue aunque se cierre la pantalla. */
     fun importAudio(uris: List<Uri>) {

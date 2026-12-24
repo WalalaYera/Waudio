@@ -75,7 +75,8 @@ private object Routes {
     const val SETTINGS = "settings"
     const val SETTINGS_PAGE = "settings/{page}"
     const val PLAYER = "player/{id}?at={at}"
-    fun player(id: Long, atMs: Long) = "player/$id?at=$atMs"
+    /** [atMs] null: seguir donde quedó. */
+    fun player(id: Long, atMs: Long?) = "player/$id?at=${atMs ?: -1}"
     fun settings(page: SettingsPage) = "settings/${page.name}"
 }
 
@@ -142,7 +143,17 @@ fun WoiceRecNavHost() {
             exitTransition = { slideOutHorizontally(SlideSpring) { -it * side() } },
         ) {
             composable(Routes.LIBRARY) {
-                LibraryScreen(padding, onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) })
+                val context = LocalContext.current
+                LibraryScreen(
+                    padding,
+                    onOpen = { id, atMs -> nav.navigate(Routes.player(id, atMs)) },
+                    onUpdate = {
+                        val app = context.applicationContext as WoiceRecApp
+                        // Con datos móviles la descarga se confirma en esa pantalla.
+                        if (!isMetered(context)) app.appScope.launch { app.container.updater.download() }
+                        nav.navigate(Routes.settings(SettingsPage.UPDATE))
+                    },
+                )
             }
             composable(Routes.RECORDER) {
                 RecorderScreen(
@@ -165,12 +176,12 @@ fun WoiceRecNavHost() {
                 Routes.PLAYER,
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType },
-                    navArgument("at") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("at") { type = NavType.LongType; defaultValue = -1L },
                 ),
             ) {
                 PlayerScreen(
                     recordingId = it.arguments!!.getLong("id"),
-                    startMs = it.arguments!!.getLong("at"),
+                    startMs = it.arguments!!.getLong("at").takeIf { at -> at >= 0 },
                     onBack = { nav.popBackStack() },
                 )
             }

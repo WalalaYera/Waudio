@@ -1,5 +1,8 @@
 package com.woicerec.app.ui.settings
 
+import com.woicerec.app.update.UpdateState
+import com.woicerec.app.ml.ModelState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +82,7 @@ enum class SettingsPage(val title: String) {
     TRANSCRIPTION("Transcripción"),
     NOISE("Reducción de ruido"),
     BACKUP("Copia de seguridad"),
+    STORAGE("Espacio usado"),
     PERMISSIONS("Permisos"),
     UPDATE("Actualizaciones"),
     HELP("Ayuda"),
@@ -136,6 +140,7 @@ fun SettingsPageScreen(page: SettingsPage, padding: PaddingValues, onBack: () ->
         SettingsPage.TRANSCRIPTION -> transcription(s, set)
         SettingsPage.NOISE -> noise(s, set)
         SettingsPage.BACKUP -> backup(s)
+        SettingsPage.STORAGE -> storage(s)
         SettingsPage.PERMISSIONS -> permissions()
         SettingsPage.UPDATE -> update()
         SettingsPage.HELP -> help(set)
@@ -268,7 +273,10 @@ private fun noise(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(
 private fun update(): List<SettingCard> = listOf(
     {
         UpdateCard()
-        Note("La app solo busca versiones nuevas cuando tocas el botón.")
+        Note(
+            "La app busca versiones nuevas una vez al día, al abrirla. Para eso consulta GitHub, que ve tu dirección IP " +
+                "como cualquier sitio web. No se envía nada tuyo ni de tus grabaciones, y solo se descarga si tú lo pides.",
+        )
     },
 )
 
@@ -280,6 +288,24 @@ private fun backup(s: AppSettings): List<SettingCard> {
         if (state != BackupState.Idle) add { BackupStatusCard() }
         add { SaveBackupCard(s) }
         add { RestoreBackupCard() }
+    }
+}
+
+/** Los modelos que sobran aparecen solo si están descargados. */
+@Composable
+private fun storage(s: AppSettings): List<SettingCard> {
+    val c = (LocalContext.current.applicationContext as WoiceRecApp).container
+    val selected = ModelManager.forAsr(s.asrModel)
+    val unused = ModelManager.ALL.filter { it != selected }.filter {
+        val state by c.models.state(it).collectAsStateWithLifecycle()
+        state == ModelState.Ready
+    }
+    // Los modelos no avisan al medidor: se mide de nuevo cuando se borra uno.
+    val usage by remember(unused) { c.storageUsage() }.collectAsStateWithLifecycle(null)
+    return buildList {
+        add { StorageCard(usage) }
+        usage?.takeIf { it.trashCount > 0 }?.let { u -> add { EmptyTrashCard(u) } }
+        unused.forEach { m -> add { UnusedModelCard(m) } }
     }
 }
 
@@ -354,6 +380,7 @@ private fun SettingsPage.icon(): Painter = when (this) {
     SettingsPage.TRANSCRIPTION -> painterResource(R.drawable.ic_chat)
     SettingsPage.NOISE -> painterResource(R.drawable.ic_noise)
     SettingsPage.BACKUP -> painterResource(R.drawable.ic_export)
+    SettingsPage.STORAGE -> painterResource(R.drawable.ic_storage)
     SettingsPage.PERMISSIONS -> rememberVectorPainter(Icons.Filled.Lock)
     SettingsPage.UPDATE -> painterResource(R.drawable.ic_download)
     SettingsPage.HELP -> rememberVectorPainter(Icons.Filled.Info)
@@ -368,8 +395,12 @@ private fun SettingsPage.summary(s: AppSettings): String = when (this) {
         if (s.asrModel == AsrModel.PARAKEET_V3) s.asrModel.label else "${s.asrModel.label} · ${languageLabel(s.language)}"
     SettingsPage.NOISE -> if (s.noiseLevel == NoiseLevel.OFF) "Apagada" else "${s.noiseLevel.label} · ${s.noiseModel.label}"
     SettingsPage.BACKUP -> if (s.lastBackupAt == 0L) "Aún no guardas ninguna" else "Última: ${formatDate(s.lastBackupAt)}"
+    SettingsPage.STORAGE -> "Grabaciones, papelera y modelos"
     SettingsPage.PERMISSIONS -> permissionsSummary()
-    SettingsPage.UPDATE -> "Buscar una versión nueva"
+    SettingsPage.UPDATE -> {
+        val update by (LocalContext.current.applicationContext as WoiceRecApp).container.updater.state.collectAsStateWithLifecycle()
+        (update as? UpdateState.Available)?.let { "Versión ${it.release.version} disponible" } ?: "Se buscan solas al abrir la app"
+    }
     SettingsPage.HELP -> "Tutorial, privacidad y licencias"
 }
 

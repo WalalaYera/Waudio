@@ -30,6 +30,8 @@ data class Recording(
     val speakerCount: Int? = null,
     /** Cuándo se mandó a la papelera; null si no está ahí. */
     val deletedAt: Long? = null,
+    /** Dónde quedó la reproducción, para seguir desde ahí. */
+    @ColumnInfo(defaultValue = "0") val positionMs: Long = 0,
 )
 
 /** Tipo de tramo dentro de la línea de tiempo de una grabación. */
