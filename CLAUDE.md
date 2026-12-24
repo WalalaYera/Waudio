@@ -156,7 +156,7 @@ Plan:
 
 ## Licencias
 
-**Pendiente, pedido por el usuario (24-12-2026).** Falta elegir la licencia del código propio. Los avisos de terceros están desde 0.17.1 en `assets/licencias` (Ajustes → Ayuda → Licencias) y en `AVISOS-DE-TERCEROS.md`; actualizarlos al sumar o cambiar un modelo o una biblioteca. Requisitos y opciones en [docs/licencias.md](docs/licencias.md). Recordarlo junto con la llave de firma antes de difundir la app. No usar sherpa-onnx 1.x: incluye código GPL.
+El código propio queda sin licencia por ahora (decisión del usuario, 24-12-2026): no agregar una sin que lo pida. Los avisos de terceros están desde 0.17.1 en `assets/licencias` (Ajustes → Ayuda → Licencias) y en `AVISOS-DE-TERCEROS.md`; actualizarlos al sumar o cambiar un modelo o una biblioteca. Requisitos y opciones en [docs/licencias.md](docs/licencias.md). Volver a preguntarlo solo si quiere abrir el proyecto. No usar sherpa-onnx 1.x: incluye código GPL.
 
 ## Diseño
 

@@ -2,7 +2,7 @@
 
 Revisado el 24-12-2026. Resume los textos oficiales; no es asesoría legal.
 
-**Estado:** los avisos de terceros están en el repo y en el APK desde la 0.17.1. Falta elegir la licencia del código propio.
+**Estado:** los avisos de terceros están en el repo y en el APK desde la 0.17.1. El código propio queda sin licencia por ahora (decisión del usuario).
 
 ## Qué exige GitHub
 
@@ -52,9 +52,9 @@ Su biblioteca compilada incluye otros proyectos: OpenFst, kaldifst, kaldi-decode
 
 Al sumar o actualizar un modelo o una biblioteca, actualizar `avisos.txt`. Si cambia la versión de ONNX Runtime que trae sherpa-onnx, reemplazar también `onnxruntime-terceros.txt` por el de esa versión.
 
-## Pendiente: licencia del código propio
+## Licencia del código propio
 
-Es decisión del usuario.
+Decisión del usuario (24-12-2026): sin licencia por ahora, con todos los derechos reservados.
 
 Todas son compatibles con lo que incluye la app.
 
