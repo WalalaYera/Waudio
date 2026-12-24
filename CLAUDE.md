@@ -59,7 +59,8 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Compartir el audio original | ✅ | Menú ⋮ |
 | Velocidad 0,75× a 2× | ✅ | |
 | Buscar en la transcripción abierta, como en un PDF | ✅ | Lupa del encabezado; `ui/player/PlayerSearch.kt` y `TextSearch.allMatches`. Resalta todo, cuenta y salta con flechas, sin distinguir tildes. No mueve el audio: para escuchar se toca la frase. Una expresión partida entre dos burbujas no se encuentra |
-| Frase actual resaltada; tocar una frase salta a ese momento | ✅ | |
+| Frase actual resaltada; tocar una frase salta a ese momento | ✅ | La lista sigue al audio hasta que se la mueve a mano; ahí aparece "Volver a la frase actual" |
+| Aviso si el audio no se puede reproducir | ✅ | |
 | ~~Pestaña Sonidos~~ | ❌ | Quitada en 0.12.0 (aprobado por el usuario): estaba siempre vacía |
 | "Solo voz": saltar los tramos sin voz | ✅ | |
 | Transcripción como chat: una burbuja por frase, siempre a la izquierda | ✅ | Decisión del usuario: nunca a la derecha |
@@ -76,17 +77,17 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Función | Estado | Notas |
 |---|---|---|
 | Canary-180m int8, modelo por defecto | ✅ | 207 MB y ~0,8 GB de RAM. En PC, 4,4 % de palabras erradas (13,7 % con murmullo) y unas 3 veces más rápido que Whisper-small. Solo español e inglés en la app, sin detección de idioma. Quien ya usaba la app conserva el modelo que tenía elegido |
-| Whisper-small int8, elegible | ✅ | 375 MB. Era el modelo por defecto hasta 0.10.0 |
+| ~~Whisper-small~~ | ❌ | Quitado en 0.17.1 (decisión del usuario). Al actualizar se borra su archivo (375 MB) y quien lo usaba pasa a Canary, que debe descargar. Con él se fue la detección automática de idioma, que solo queda en Parakeet |
 | Parakeet v3 int8, elegible en Ajustes → Transcripción | ✅ | 672 MB y ~1,6 GB de RAM. En PC, con 100 frases en español (FLEURS), 2,9 % de palabras erradas contra 5,3 % de Whisper-small; con murmullo, 11,8 % contra 23,6 %; unas 5 veces más rápido. Detecta el idioma solo. |
 | Silero VAD: cortar en cada pausa (0,4 s, máx. 12 s) | ✅ | En assets, 630 KB |
-| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; con Canary y Whisper, tiempos estimados dentro de cada tramo (~0,4 s de error) |
-| Idioma: español, inglés o automático | ✅ | |
+| División en frases por oraciones, comas o pausas | ✅ | `ml/PhraseSplitter.kt`; con Canary, tiempos estimados dentro de cada tramo (~0,4 s de error) |
+| Idioma: español o inglés con Canary; Parakeet lo detecta | ✅ | |
 | ~~Identificación de hablantes~~ | ❌ | Quitada en 0.6.0: con CAM++ y clustering propio, en audios reales de 2 personas salían 5 o 6 hablantes. Las columnas `speaker`, `embedding` y `speakerCount` quedan en la base sin uso |
 | Medir velocidad y calidad en teléfonos reales | ⬜ | En el PC: 0,45× la duración del audio |
 | Tiempos por palabra con Parakeet | ✅ | `ml/TokenWords.kt` une los tokens en palabras |
-| Tiempos por palabra con Whisper | ⬜ | Necesita exportar Whisper con atención cruzada (`export-onnx-with-attention.py` de sherpa-onnx) |
 | ~~Whisper turbo~~ | ❌ | Descartado: más lento, 2,3 GB de RAM y repite palabras en tramos largos |
-| Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla |
+| Recuperar análisis interrumpidos | ✅ | Si el sistema cierra la app a mitad, la grabación vuelve a "sin transcribir" al abrirla. Si ya tenía transcripción, se muestra la anterior con un aviso y un botón para reintentar |
+| Liberar la memoria del modelo al terminar | ✅ | `AnalysisPipeline`: cuando no queda nada en la fila |
 | Audios largos sin agotar la memoria | ✅ | `ml/Pcm.kt`: el audio decodificado va a un archivo temporal (~115 MB por hora) |
 | ~~Análisis en segundo plano con WorkManager~~ | ❌ | Descartado por ahora (decisión del usuario). Si el sistema cierra la app, hay que relanzarlo a mano |
 | ~~Transcripción en la nube (opcional)~~ | ❌ | Descartada por ahora (decisión del usuario) |
@@ -153,6 +154,10 @@ Plan:
 5. Probar la actualización en teléfonos reales, sin desinstalar, antes de publicarla.
 6. Para Play, revisar cómo se combina con Play App Signing: si Play firma con otra llave, quienes instalaron desde GitHub no podrán pasar a esa versión sin desinstalar.
 
+## Licencias
+
+**Pendiente, pedido por el usuario (24-12-2026).** Falta elegir la licencia del código propio. Los avisos de terceros están desde 0.17.1 en `assets/licencias` (Ajustes → Ayuda → Licencias) y en `AVISOS-DE-TERCEROS.md`; actualizarlos al sumar o cambiar un modelo o una biblioteca. Requisitos y opciones en [docs/licencias.md](docs/licencias.md). Recordarlo junto con la llave de firma antes de difundir la app. No usar sherpa-onnx 1.x: incluye código GPL.
+
 ## Diseño
 
 Aplicado en 0.12.0 a partir de la maqueta aprobada: https://claude.ai/artifact/1anQ8TiwfLUKnXSQoPbP1S
@@ -162,6 +167,7 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - Dos colores: el principal tiñe el fondo y los botones (`primary`); el secundario va en `secondary` y `secondaryContainer` (ondas, línea de tiempo, corazón, pestaña elegida, Importar). En las paletas de un color ambos coinciden.
 - Colores: siempre los roles de `MaterialTheme.colorScheme`, nunca fijos. Las paletas se generan en `ui/theme/Palette.kt`; `DesignTest` exige contraste de 4,5:1 en todas.
 - Formas: 8, 12, 20, 28 y 36 dp. Las listas son grupos de tarjetas (`groupShape`) separadas por 3 dp.
+- Solo vertical (decisión del usuario): `screenOrientation="portrait"` en el manifiesto. Al subir a targetSdk 36, Android lo ignora en tablets y plegables abiertos.
 - Letra: Archivo expandida (licencia OFL, en `assets/licencias`) solo en títulos y cronómetro; el resto usa la del sistema. Las letras enormes usan `cappedSp`.
 - Movimiento: resortes en todo lo que se toca (`bouncy`). Sin vibración, porque se oiría en la grabación.
 - Transición entre pantallas: deslizar según el orden de la píldora, resorte de rigidez 400 (como KODA) y amortiguación 0,75 para un leve rebote. Tocar la sección ya abierta no navega: el contenido se sacude unos 13 dp hacia los lados.

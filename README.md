@@ -68,15 +68,14 @@ flowchart LR
 1. **Preparación.** El audio se convierte a mono de 16 kHz en un archivo temporal, no en memoria, para que una grabación de horas no la agote.
 2. **Detección de voz.** [Silero VAD](https://github.com/snakers4/silero-vad) ubica los tramos con voz y corta en cada pausa de 0,4 s, con un máximo de 12 s por tramo.
 3. **Reconocimiento.** Cada tramo pasa por el modelo elegido, que se ejecuta con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) y ONNX Runtime.
-4. **Frases.** El texto se divide por oraciones, comas o pausas. Parakeet entrega el tiempo de cada palabra; con Canary y Whisper se estima, con un error cercano a 0,4 s.
+4. **Frases.** El texto se divide por oraciones, comas o pausas. Parakeet entrega el tiempo de cada palabra; con Canary se estima, con un error cercano a 0,4 s.
 
-Hay tres modelos para elegir. Se usan en su versión comprimida (int8):
+Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 
 | Modelo | Descarga | Palabras erradas | Con murmullo de fondo | Para quién |
 |---|---|---|---|---|
 | [Canary-180m](https://huggingface.co/nvidia/canary-180m-flash) (por defecto) | 207 MB | 4,4 % | 13,7 % | La mayoría: liviano y rápido. Español e inglés |
 | [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | 672 MB | 2,9 % | 11,8 % | Más precisión, en teléfonos con memoria de sobra (usa ~1,6 GB). Detecta el idioma |
-| [Whisper-small](https://huggingface.co/openai/whisper-small) | 375 MB | 5,3 % | 23,6 % | Alternativa con detección de idioma |
 
 <sub>Medido en un computador con 100 frases en español del conjunto FLEURS. Falta medir velocidad y calidad en teléfonos.</sub>
 
@@ -143,7 +142,10 @@ El paquete se llama `com.woicerec.app` por el nombre anterior del proyecto. El e
 
 ## Créditos
 
-- Modelos: Canary y Parakeet (NVIDIA), Whisper (OpenAI), Silero VAD, GTCRN y DPDFNet.
+- Transcripción: [Canary 180M Flash](https://huggingface.co/nvidia/canary-180m-flash) y [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), de NVIDIA, con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se usan versiones convertidas a ONNX y comprimidas a int8 por el proyecto sherpa-onnx.
+- Voz y ruido: Silero VAD, GTCRN y DPDFNet.
 - Ejecución de los modelos: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 - Letra de los títulos: [Archivo](https://github.com/Omnibus-Type/Archivo), con licencia SIL OFL 1.1.
 - Inspiración visual: [KODA](https://github.com/Ivorisnoob/Koda).
+
+Licencias y textos completos: [avisos de terceros](AVISOS-DE-TERCEROS.md).
