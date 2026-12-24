@@ -28,6 +28,8 @@ data class Recording(
     val summary: String? = null,
     /** Sin uso desde 0.6.0 (se quitó la identificación de hablantes); se deja para no migrar. */
     val speakerCount: Int? = null,
+    /** Cuándo se mandó a la papelera; null si no está ahí. */
+    val deletedAt: Long? = null,
 )
 
 /** Tipo de tramo dentro de la línea de tiempo de una grabación. */

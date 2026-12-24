@@ -16,6 +16,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.woicerec.app.AppActivity
 import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.theme.colorSchemeOutsideApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ class RecordingService : Service() {
             NotificationChannel(CHANNEL, "Grabación en curso", NotificationManager.IMPORTANCE_LOW),
         )
         scope.launch {
-            val changes = session.ui.distinctUntilChangedBy { it.state to it.marks.size }
+            val changes = session.ui.distinctUntilChangedBy { Triple(it.state, it.marks.size, it.silenced) }
             // Los ajustes también cuentan: ahí está la paleta.
             combine(changes, container.currentSettings) { _, _ -> session.ui.value }.collect { ui ->
                 if (ui.state != RecState.IDLE) {
@@ -56,6 +57,26 @@ class RecordingService : Service() {
                 } else if (active) {
                     active = false
                     finish()
+                }
+            }
+        }
+        scope.launch {
+            var silenced = false
+            session.ui.collect { ui ->
+                if (ui.silenced == silenced) return@collect
+                silenced = ui.silenced
+                if (silenced) {
+                    RecordingAlert.show(
+                        this@RecordingService, "No se está grabando sonido",
+                        "Otra app usa el micrófono o está bloqueado. La grabación sigue, pero en silencio.",
+                    )
+                } else if (ui.state == RecState.RECORDING) {
+                    RecordingAlert.show(
+                        this@RecordingService, "El micrófono volvió",
+                        "La grabación tiene ${formatDuration(ui.silencedMs)} en silencio.",
+                    )
+                } else {
+                    RecordingAlert.cancel(this@RecordingService)
                 }
             }
         }

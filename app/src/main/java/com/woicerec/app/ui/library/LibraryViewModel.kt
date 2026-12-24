@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class LibraryFilter(val label: String) { ALL("Todas"), FAVORITES("Favoritas") }
+enum class LibraryFilter(val label: String) { ALL("Todas"), FAVORITES("Favoritas"), TRASH("Papelera") }
 
 data class LibraryState(
     val query: String = "",
@@ -61,11 +61,11 @@ class LibraryViewModel(
         }
 
     val state: StateFlow<LibraryState> =
-        combine(repo.observeAll(), query, filter, phrases) { all, q, f, ph ->
+        combine(repo.observeAll(), repo.observeTrash(), query, filter, phrases) { all, trash, q, f, ph ->
             val matches = TextSearch.firstMatches(ph, q)
             val nq = TextSearch.normalize(q)
-            val items = all
-                .filter { f == LibraryFilter.ALL || it.favorite }
+            val items = (if (f == LibraryFilter.TRASH) trash else all)
+                .filter { f != LibraryFilter.FAVORITES || it.favorite }
                 .filter {
                     nq.isEmpty() || it.id in matches || nq in TextSearch.normalize(it.title)
                 }
@@ -77,7 +77,10 @@ class LibraryViewModel(
     fun setFilter(f: LibraryFilter) { filter.value = f }
     fun toggleFavorite(id: Long) = viewModelScope.launch { repo.toggleFavorite(id) }
     fun rename(id: Long, title: String) = viewModelScope.launch { repo.rename(id, title) }
-    fun delete(id: Long) = viewModelScope.launch { repo.delete(id) }
+    fun delete(id: Long) = viewModelScope.launch { repo.moveToTrash(id) }
+    fun restore(id: Long) = viewModelScope.launch { repo.restore(id) }
+    fun deleteForever(id: Long) = viewModelScope.launch { repo.deleteForever(id) }
+    fun emptyTrash() = viewModelScope.launch { repo.emptyTrash() }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

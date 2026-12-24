@@ -18,6 +18,7 @@ class WoiceRecApp : Application() {
         appScope.launch {
             container.recordings.resetInterrupted()
             container.recoverRecordings()
+            container.recordings.purgeTrash()
         }
     }
 }

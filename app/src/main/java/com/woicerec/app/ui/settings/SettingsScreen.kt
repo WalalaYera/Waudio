@@ -49,6 +49,7 @@ import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.AsrModel
 import com.woicerec.app.data.LANGUAGES
 import com.woicerec.app.data.AudioQuality
+import com.woicerec.app.data.BackupState
 import com.woicerec.app.data.NoiseLevel
 import com.woicerec.app.data.NoiseModel
 import com.woicerec.app.data.RecordFormat
@@ -64,6 +65,7 @@ import com.woicerec.app.ui.GroupButton
 import com.woicerec.app.ui.GroupCard
 import com.woicerec.app.ui.GroupGap
 import com.woicerec.app.ui.ModelCard
+import com.woicerec.app.ui.formatDate
 import com.woicerec.app.ui.groupShape
 import com.woicerec.app.ui.player.label
 import com.woicerec.app.ui.theme.toFamily
@@ -76,6 +78,7 @@ enum class SettingsPage(val title: String) {
     RECORDING("Grabación"),
     TRANSCRIPTION("Transcripción"),
     NOISE("Reducción de ruido"),
+    BACKUP("Copia de seguridad"),
     PERMISSIONS("Permisos"),
     UPDATE("Actualizaciones"),
     HELP("Ayuda"),
@@ -132,6 +135,7 @@ fun SettingsPageScreen(page: SettingsPage, padding: PaddingValues, onBack: () ->
         SettingsPage.RECORDING -> recording(s, set)
         SettingsPage.TRANSCRIPTION -> transcription(s, set)
         SettingsPage.NOISE -> noise(s, set)
+        SettingsPage.BACKUP -> backup(s)
         SettingsPage.PERMISSIONS -> permissions()
         SettingsPage.UPDATE -> update()
         SettingsPage.HELP -> help(set)
@@ -268,6 +272,17 @@ private fun update(): List<SettingCard> = listOf(
     },
 )
 
+/** El avance va primero, solo cuando hay algo que mostrar. */
+@Composable
+private fun backup(s: AppSettings): List<SettingCard> {
+    val state by (LocalContext.current.applicationContext as WoiceRecApp).container.backup.state.collectAsStateWithLifecycle()
+    return buildList {
+        if (state != BackupState.Idle) add { BackupStatusCard() }
+        add { SaveBackupCard(s) }
+        add { RestoreBackupCard() }
+    }
+}
+
 private fun help(set: SetSettings): List<SettingCard> = listOf(
     {
         CardTitle("Tutorial")
@@ -281,7 +296,7 @@ private fun help(set: SetSettings): List<SettingCard> = listOf(
     },
     {
         CardTitle("Privacidad")
-        Note("Los audios y las transcripciones se quedan en tu teléfono y no entran en la copia de seguridad en la nube.")
+        Note("Los audios y las transcripciones se quedan en tu teléfono y no entran en la copia de Android en la nube. Para respaldarlos, usa Ajustes → Copia de seguridad.")
     },
     { LicensesCard() },
 )
@@ -338,6 +353,7 @@ private fun SettingsPage.icon(): Painter = when (this) {
     SettingsPage.RECORDING -> painterResource(R.drawable.ic_mic)
     SettingsPage.TRANSCRIPTION -> painterResource(R.drawable.ic_chat)
     SettingsPage.NOISE -> painterResource(R.drawable.ic_noise)
+    SettingsPage.BACKUP -> painterResource(R.drawable.ic_export)
     SettingsPage.PERMISSIONS -> rememberVectorPainter(Icons.Filled.Lock)
     SettingsPage.UPDATE -> painterResource(R.drawable.ic_download)
     SettingsPage.HELP -> rememberVectorPainter(Icons.Filled.Info)
@@ -351,6 +367,7 @@ private fun SettingsPage.summary(s: AppSettings): String = when (this) {
     SettingsPage.TRANSCRIPTION ->
         if (s.asrModel == AsrModel.PARAKEET_V3) s.asrModel.label else "${s.asrModel.label} · ${languageLabel(s.language)}"
     SettingsPage.NOISE -> if (s.noiseLevel == NoiseLevel.OFF) "Apagada" else "${s.noiseLevel.label} · ${s.noiseModel.label}"
+    SettingsPage.BACKUP -> if (s.lastBackupAt == 0L) "Aún no guardas ninguna" else "Última: ${formatDate(s.lastBackupAt)}"
     SettingsPage.PERMISSIONS -> permissionsSummary()
     SettingsPage.UPDATE -> "Buscar una versión nueva"
     SettingsPage.HELP -> "Tutorial, privacidad y licencias"

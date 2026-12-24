@@ -50,9 +50,38 @@ class RecordingRepository(private val dao: RecordingDao) {
             .take(140)
             .ifBlank { null }
 
-    /** Borra la fila y el archivo de audio. */
-    suspend fun delete(id: Long) {
+    fun observeTrash(): Flow<List<Recording>> = dao.observeTrash()
+
+    /** Manda a la papelera; se borra de verdad a los [TRASH_DAYS] días. */
+    suspend fun moveToTrash(id: Long) = dao.setDeletedAt(id, System.currentTimeMillis())
+
+    suspend fun restore(id: Long) = dao.setDeletedAt(id, null)
+
+    /** Borra la fila y el archivo de audio. No se puede deshacer. */
+    suspend fun deleteForever(id: Long) {
         dao.get(id)?.let { File(it.filePath).delete() }
         dao.delete(id)
+    }
+
+    suspend fun emptyTrash() = dao.trashedUntil(Long.MAX_VALUE).forEach { deleteForever(it.id) }
+
+    /** Borra lo que ya cumplió su plazo en la papelera. */
+    suspend fun purgeTrash(now: Long = System.currentTimeMillis()) =
+        dao.trashedUntil(now - TRASH_DAYS * DAY_MS).forEach { deleteForever(it.id) }
+
+    suspend fun allForBackup(): List<RecordingWithSegments> = dao.allWithSegments()
+
+    /** La misma grabación, si ya está en este teléfono, aunque le hayan cambiado el nombre. */
+    suspend fun find(createdAt: Long, durationMs: Long): Recording? = dao.find(createdAt, durationMs)
+
+    suspend fun addComplete(rec: RecordingWithSegments): Long = dao.insertAll(rec.recording, rec.segments, rec.marks)
+
+    companion object {
+        const val TRASH_DAYS = 30
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+        /** Días que le quedan en la papelera a algo borrado en [deletedAt]. */
+        fun daysLeft(deletedAt: Long, now: Long = System.currentTimeMillis()): Int =
+            (TRASH_DAYS - (now - deletedAt) / DAY_MS).toInt().coerceIn(0, TRASH_DAYS)
     }
 }

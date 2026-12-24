@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -29,10 +30,10 @@ enum class AudioQuality(val sampleRate: Int, val aacBitRate: Int) {
     STANDARD(44_100, 96_000),
     HIGH(48_000, 192_000);
 
-    fun megabytesPerHour(format: RecordFormat): Int {
-        val bitsPerSecond = if (format == RecordFormat.WAV) sampleRate * 16 else aacBitRate
-        return (bitsPerSecond / 8 * 3600L / 1_000_000).toInt()
-    }
+    fun bytesPerSecond(format: RecordFormat): Int =
+        (if (format == RecordFormat.WAV) sampleRate * 16 else aacBitRate) / 8
+
+    fun megabytesPerHour(format: RecordFormat): Int = (bytesPerSecond(format) * 3600L / 1_000_000).toInt()
 }
 
 enum class RecordFormat(val extension: String) { M4A("m4a"), WAV("wav") }
@@ -83,6 +84,8 @@ data class AppSettings(
     val noiseLevel: NoiseLevel = NoiseLevel.OFF,
     /** Ya se pidió permiso para las notificaciones; no se insiste. */
     val askedNotifications: Boolean = false,
+    /** Cuándo se guardó la última copia de seguridad; 0 si nunca. */
+    val lastBackupAt: Long = 0,
 )
 
 /** Idiomas que la app ofrece para Canary. Hasta 0.17.0 también existía "auto", solo para Whisper. */
@@ -117,6 +120,7 @@ class SettingsRepository(private val context: Context) {
         val noiseModel = stringPreferencesKey("noise_model")
         val noiseLevel = stringPreferencesKey("noise_level")
         val askedNotifications = booleanPreferencesKey("asked_notifications")
+        val lastBackupAt = longPreferencesKey("last_backup_at")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
@@ -146,6 +150,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.noiseModel] = s.noiseModel.name
             prefs[Keys.noiseLevel] = s.noiseLevel.name
             prefs[Keys.askedNotifications] = s.askedNotifications
+            prefs[Keys.lastBackupAt] = s.lastBackupAt
         }
     }
 
@@ -178,6 +183,7 @@ class SettingsRepository(private val context: Context) {
             noiseModel = enumOr(this[Keys.noiseModel], d.noiseModel),
             noiseLevel = enumOr(this[Keys.noiseLevel], d.noiseLevel),
             askedNotifications = this[Keys.askedNotifications] ?: d.askedNotifications,
+            lastBackupAt = this[Keys.lastBackupAt] ?: d.lastBackupAt,
         )
     }
 

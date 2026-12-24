@@ -105,7 +105,7 @@ fun RecorderScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    if (recording) "Grabando" else "En pausa",
+                    if (!recording) "En pausa" else if (ui.silenced) "Sin sonido" else "Grabando",
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -158,7 +158,23 @@ fun RecorderScreen(
                     MarksTable(ui.marks)
                 }
             }
+            val warning = when {
+                ui.silenced -> "Otra app usa el micrófono o está bloqueado. La grabación sigue, pero en silencio."
+                !idle && ui.minutesLeft < 15 -> spaceLeft(ui.minutesLeft) + " Al llegar al límite se detiene y se guarda."
+                !idle && ui.silencedMs > 0 -> "El micrófono estuvo en silencio ${formatDuration(ui.silencedMs)}."
+                idle && ui.error == null -> settings?.let { s ->
+                    remember(s, ui.state) { vm.minutesLeft(s) }.takeIf { it < 60 }?.let(::spaceLeft)
+                }
+                else -> null
+            }
+            warning?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
             ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         }
     }
+}
+
+private fun spaceLeft(minutes: Int) = when {
+    minutes < 1 -> "No queda espacio para grabar. Libera espacio o vacía la papelera."
+    minutes == 1 -> "Queda espacio para 1 minuto de grabación."
+    else -> "Queda espacio para unos $minutes minutos de grabación."
 }

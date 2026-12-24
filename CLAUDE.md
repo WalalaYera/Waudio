@@ -34,7 +34,10 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Grabar con la pantalla apagada o en otra app | ✅ | `audio/RecordingService.kt` (servicio de micrófono) y `RecordingSession.kt`; la notificación permite pausar, marcar y detener, con los colores de la paleta (`RecordingNotification.kt`). El permiso se pide al grabar aunque el micrófono ya esté concedido: antes, quien venía de una versión anterior nunca la veía. Límite: ~12 h |
 | Ondas alrededor del botón de grabar: flor con voz, estrella con sonido sin voz | ✅ | `ui/recorder/RecordButton.kt` y `audio/VoiceMonitor.kt` (Silero VAD en vivo, solo con la pantalla visible). Antes de Android 10 siempre es flor |
 | ~~Transcripción en vivo mientras se graba~~ | ❌ | Descartada por ahora (decisión del usuario) |
-| Formato de grabación: M4A o WAV | ✅ | Ajustes → Grabación. `audio/WavRecorder.kt`; un WAV cortado de golpe se recupera al abrir la app |
+| Formato de grabación: M4A o WAV | ✅ | Ajustes → Grabación. `audio/MicRecorder.kt` lee el micrófono y escribe con `WavSink` o `AacSink` |
+| Recuperar grabaciones cortadas de golpe, con sus marcas | ✅ | Al abrir la app. `audio/M4aFile.kt`: cada trozo de audio lleva un encabezado ADTS, con el que se rehace el índice; por eso desde 0.18.0 no se usa `MediaRecorder`. Los M4A cortados con versiones anteriores no se pueden recuperar |
+| Avisar y detener por falta de espacio | ✅ | `RecordingSession.minutesLeft`: deja 100 MB libres; avisa con menos de 1 h antes de grabar y de 15 min al grabar. Al llegar al límite detiene y guarda |
+| Avisar si el micrófono está en silencio | ✅ | Otra app lo usa o está bloqueado. En pantalla y con una notificación sin sonido ni vibración (`RecordingAlert.kt`). Antes de Android 10 se detecta por ceros seguidos |
 
 ### Biblioteca
 
@@ -48,7 +51,8 @@ Leyenda: ✅ **Agregada · en testing** (implementada, falta validarla en teléf
 | Estado "procesando X%", "sin transcribir", "error" como texto | ✅ | |
 | Búsqueda dentro de las transcripciones | ✅ | `data/TextSearch.kt`; muestra la frase y al abrir salta a ella |
 | ~~Filtros "con voz" / "con sonidos"~~ | ❌ | Descartados (decisión del usuario) |
-| Borrar y renombrar grabaciones | ✅ | En la fila desplegada de la biblioteca y en el menú ⋮ del reproductor; borrar pide confirmación |
+| Borrar y renombrar grabaciones | ✅ | En la fila desplegada de la biblioteca y en el menú ⋮ del reproductor; borrar pide confirmación y manda a la papelera |
+| Papelera de 30 días | ✅ | Tercer botón de la biblioteca: restaurar, borrar o vaciar. Columna `deletedAt`; lo vencido se borra al abrir la app |
 
 ### Reproductor
 
@@ -130,6 +134,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub solo al tocar el botón, verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
 | Privacidad y espacio usado | ⬜ | Estaba en la maqueta |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
+| Copia de seguridad manual: guardar y restaurar | ✅ | Ajustes → Copia de seguridad. ZIP con `waudio.json` y los audios (`data/BackupFile.kt`), sin cifrar y sin la papelera. Restaurar agrega lo que falta y no repite; reconoce cada grabación por fecha y duración. Si cambia el formato, subir `VERSION` y seguir leyendo las anteriores |
 
 ### Distribución
 
@@ -182,7 +187,7 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - JDK: el de Android Studio (`C:\Program Files\Android\Android Studio\jbr`). No hay NDK instalado, por eso se usa sherpa-onnx ya compilado.
 - sherpa-onnx 2.0.4: `app/build.gradle.kts` descarga el AAR y verifica su SHA-256. No se versiona.
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
-- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, línea de tiempo, contraste de las paletas y ondas del botón).
+- Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, reparación de M4A, espacio libre, copia de seguridad, línea de tiempo, contraste de las paletas y ondas del botón).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
 - Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
 - Textos de la app, comentarios y commits en español.

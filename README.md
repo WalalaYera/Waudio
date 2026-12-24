@@ -83,7 +83,9 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 
 | Función | Mecanismo |
 |---|---|
-| M4A o WAV, en tres calidades (16, 44,1 y 48 kHz) | `MediaRecorder` para M4A y `AudioRecord` para WAV. Un WAV cortado de golpe se repara al abrir la app |
+| M4A o WAV, en tres calidades (16, 44,1 y 48 kHz) | `AudioRecord` lee el micrófono y `MediaCodec` lo comprime a AAC para M4A |
+| Recuperación si la app se cierra de golpe | El audio se escribe en trozos que se entienden por sí solos; al abrir la app se rehace el índice del archivo, con sus marcas |
+| Avisos de poco espacio y de micrófono en silencio | Si el espacio se agota, detiene y guarda. Si otra app toma el micrófono, lo muestra sin hacer ruido |
 | Seguir con la pantalla apagada o en otra app | Servicio en primer plano, con una notificación para pausar, marcar y detener que usa los colores de tu paleta |
 | Marcas | Guardan el momento exacto. Al reproducir, tocarlas salta a ese punto |
 | Ondas que reaccionan al sonido | Siguen el volumen del micrófono. Con voz forman una flor; con otros sonidos, una estrella (desde Android 10, con Silero VAD en vivo) |
@@ -100,6 +102,7 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 | Buscar palabras en la transcripción abierta | Resalta las coincidencias y salta entre ellas, sin distinguir tildes |
 | Velocidad de 0,75× a 2× | Reproductor Media3 |
 | Seguir con la pantalla apagada | Servicio en primer plano, con controles en las notificaciones y la pantalla de bloqueo: pausar y saltar 5 s |
+| Papelera | Lo borrado se puede recuperar durante 30 días |
 | Búsqueda | Revisa títulos y transcripciones sin distinguir tildes, y abre el audio en la frase encontrada |
 | Corregir el texto | Mantén presionada una burbuja. Si vuelves a transcribir, avisa antes de perder los cambios |
 | Exportar | TXT y Markdown, con o sin tiempos, y SRT para subtítulos. Se puede compartir o guardar como archivo |
@@ -117,7 +120,7 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 ### Privacidad y seguridad
 
 - **Permisos.** Micrófono para grabar, notificaciones para controlar la grabación, internet para descargar modelos y actualizaciones, e instalación de apps para actualizarse.
-- **Copia de seguridad.** Los audios y las transcripciones quedan fuera de la copia en la nube de Android; solo se respaldan los ajustes. Por eso, si desinstalas la app, se pierden las grabaciones que no hayas exportado.
+- **Copia de seguridad.** Los audios y las transcripciones quedan fuera de la copia en la nube de Android; solo se respaldan los ajustes. En Ajustes → Copia de seguridad puedes guardar todo en un archivo ZIP y restaurarlo después, también en otro teléfono. Hazlo antes de desinstalar la app, porque ahí se borran las grabaciones. El ZIP no va cifrado.
 - **Actualizaciones.** Antes de instalar, la app verifica la huella SHA-256 del archivo, y que sea la misma app con la misma firma.
 
 ## Para desarrollar

@@ -38,7 +38,11 @@ object RecordingNotification {
             .build()
 
     private fun status(ui: RecorderUi): String {
-        val state = if (ui.state == RecState.PAUSED) "En pausa" else "Grabando"
+        val state = when {
+            ui.state == RecState.PAUSED -> "En pausa"
+            ui.silenced -> "Sin sonido"
+            else -> "Grabando"
+        }
         return when (ui.marks.size) {
             0 -> state
             1 -> "$state · 1 marca"

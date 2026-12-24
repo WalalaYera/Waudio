@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.woicerec.app.data.RecordingRepository
 
 /** Diálogo para cambiar el nombre de una grabación. */
 @Composable
@@ -55,13 +56,27 @@ fun RetranscribeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** Confirmación antes de borrar: el audio y su transcripción no se pueden recuperar. */
+/** Confirmación antes de mandar a la papelera. */
 @Composable
 fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("¿Borrar grabación?") },
-        text = { Text("Se borrarán «$title», su audio y su transcripción. No se puede deshacer.") },
+        text = { Text("«$title» quedará en la papelera durante ${RecordingRepository.TRASH_DAYS} días. Después se borra para siempre.") },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Confirmación antes de borrar algo de la papelera: ya no se puede recuperar. */
+@Composable
+fun DeleteForeverDialog(what: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("¿Borrar para siempre?") },
+        text = { Text("Se borrará $what, con audio y transcripción. No se puede deshacer.") },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
         },

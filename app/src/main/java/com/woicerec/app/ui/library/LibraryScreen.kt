@@ -58,12 +58,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.woicerec.app.data.AnalysisStatus
 import com.woicerec.app.data.PhraseRow
 import com.woicerec.app.data.Recording
+import com.woicerec.app.data.RecordingRepository
 import com.woicerec.app.ui.BigTitle
 import com.woicerec.app.ui.BouncyButton
 import com.woicerec.app.ui.ButtonGroup
 import com.woicerec.app.ui.ButtonText
 import com.woicerec.app.ui.CircleButton
 import com.woicerec.app.ui.DeleteDialog
+import com.woicerec.app.ui.DeleteForeverDialog
 import com.woicerec.app.ui.GroupButton
 import com.woicerec.app.ui.GroupGap
 import com.woicerec.app.ui.RenameDialog
@@ -110,13 +112,18 @@ fun LibraryScreen(
                 )
             }
         }
+        val trash = state.filter == LibraryFilter.TRASH
+        if (trash && state.items.isNotEmpty() && state.query.isBlank()) {
+            item(key = "papelera") { TrashHeader(vm::emptyTrash) }
+        }
         if (state.items.isEmpty()) {
             item(key = "vacía") {
                 Text(
-                    if (state.query.isBlank() && state.filter == LibraryFilter.ALL) {
-                        "Sin grabaciones.\nToca Grabar para empezar."
-                    } else {
-                        "Nada coincide con la búsqueda."
+                    when {
+                        state.query.isNotBlank() -> "Nada coincide con la búsqueda."
+                        trash -> "La papelera está vacía."
+                        state.filter == LibraryFilter.FAVORITES -> "Todavía no tienes favoritas."
+                        else -> "Sin grabaciones.\nToca Grabar para empezar."
                     },
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
@@ -124,6 +131,15 @@ fun LibraryScreen(
             }
         }
         itemsIndexed(state.items, key = { _, rec -> rec.id }) { i, rec ->
+            if (trash) {
+                TrashRow(
+                    rec,
+                    shape = groupShape(i, state.items.size),
+                    onRestore = { vm.restore(rec.id) },
+                    onDelete = { vm.deleteForever(rec.id) },
+                )
+                return@itemsIndexed
+            }
             RecordingRow(
                 rec,
                 shape = groupShape(i, state.items.size),
@@ -248,6 +264,52 @@ private fun RecordingRow(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Explica la papelera y permite vaciarla. */
+@Composable
+private fun TrashHeader(onEmpty: () -> Unit) {
+    var emptying by rememberSaveable { mutableStateOf(false) }
+    if (emptying) {
+        DeleteForeverDialog("todo lo que hay en la papelera", onConfirm = { onEmpty(); emptying = false }, onDismiss = { emptying = false })
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Se borran solas a los ${RecordingRepository.TRASH_DAYS} días. Mientras tanto ocupan espacio.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        BouncyButton({ emptying = true }) { ButtonText("Vaciar", Modifier.padding(horizontal = 14.dp)) }
+    }
+}
+
+/** Una grabación de la papelera: solo se puede restaurar o borrar. */
+@Composable
+private fun TrashRow(rec: Recording, shape: Shape, onRestore: () -> Unit, onDelete: () -> Unit) {
+    var deleting by rememberSaveable(rec.id) { mutableStateOf(false) }
+    if (deleting) {
+        DeleteForeverDialog("«${rec.title}»", onConfirm = { onDelete(); deleting = false }, onDismiss = { deleting = false })
+    }
+    val days = RecordingRepository.daysLeft(rec.deletedAt ?: 0)
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp)) {
+            Text(rec.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${formatDuration(rec.durationMs)} · " + when (days) {
+                    0 -> "se borra hoy"
+                    1 -> "se borra en 1 día"
+                    else -> "se borra en $days días"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            ActionRow(listOf("Restaurar" to onRestore, "Borrar" to { deleting = true }), Modifier.padding(top = 12.dp))
         }
     }
 }

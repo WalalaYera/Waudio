@@ -6,6 +6,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.audio.RecordingService
+import com.woicerec.app.audio.RecordingSession
+import com.woicerec.app.data.AppSettings
 import com.woicerec.app.ui.app
 import kotlinx.coroutines.launch
 
@@ -30,6 +32,10 @@ class RecorderViewModel(private val app: WoiceRecApp) : ViewModel() {
         runCatching { RecordingService.start(app) }
             .onFailure { session.fail("Android no permitió empezar a grabar.") }
     }
+
+    /** Minutos que caben en el espacio libre con el formato y la calidad elegidos. */
+    fun minutesLeft(s: AppSettings) =
+        RecordingSession.minutesLeft(app.container.freeSpace(), s.quality.bytesPerSecond(s.format))
 
     fun pause() = session.pause()
     fun resume() = session.resume()

@@ -8,8 +8,25 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RecordingDao {
-    @Query("SELECT * FROM recordings ORDER BY createdAt DESC")
+    @Query("SELECT * FROM recordings WHERE deletedAt IS NULL ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<Recording>>
+
+    @Query("SELECT * FROM recordings WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeTrash(): Flow<List<Recording>>
+
+    @Query("SELECT * FROM recordings WHERE deletedAt <= :limit")
+    suspend fun trashedUntil(limit: Long): List<Recording>
+
+    @Query("UPDATE recordings SET deletedAt = :at WHERE id = :id")
+    suspend fun setDeletedAt(id: Long, at: Long?)
+
+    /** Con frases y marcas, sin la papelera: lo que va a la copia de seguridad. */
+    @Transaction
+    @Query("SELECT * FROM recordings WHERE deletedAt IS NULL ORDER BY createdAt")
+    suspend fun allWithSegments(): List<RecordingWithSegments>
+
+    @Query("SELECT * FROM recordings WHERE createdAt = :createdAt AND durationMs = :durationMs LIMIT 1")
+    suspend fun find(createdAt: Long, durationMs: Long): Recording?
 
     @Transaction
     @Query("SELECT * FROM recordings WHERE id = :id")
@@ -69,6 +86,15 @@ interface RecordingDao {
     suspend fun replaceSegments(recordingId: Long, segments: List<Segment>) {
         deleteSegments(recordingId)
         insertSegments(segments)
+    }
+
+    /** Agrega una grabación completa, con ids nuevos. */
+    @Transaction
+    suspend fun insertAll(recording: Recording, segments: List<Segment>, marks: List<Mark>): Long {
+        val id = insert(recording)
+        insertSegments(segments.map { it.copy(id = 0, recordingId = id) })
+        insertMarks(marks.map { it.copy(id = 0, recordingId = id) })
+        return id
     }
 
     /** Todo o nada: así nunca quedan frases nuevas con el estado anterior. */

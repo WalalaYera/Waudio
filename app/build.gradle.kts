@@ -36,8 +36,8 @@ android {
         applicationId = "com.woicerec.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 25
-        versionName = "0.17.1"
+        versionCode = 26
+        versionName = "0.18.0"
     }
 
     buildTypes {
@@ -106,4 +106,6 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)
+    // En las pruebas, el JSON de Android es solo un molde vacío.
+    testImplementation(libs.json)
 }

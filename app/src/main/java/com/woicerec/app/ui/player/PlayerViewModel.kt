@@ -141,11 +141,11 @@ class PlayerViewModel(private val app: WoiceRecApp, private val id: Long, privat
 
     fun rename(title: String) = viewModelScope.launch { c.recordings.rename(id, title) }
 
-    /** Detiene la reproducción, borra audio y transcripción, y avisa al terminar. */
+    /** Detiene la reproducción, manda la grabación a la papelera y avisa al terminar. */
     fun delete(onDone: () -> Unit) {
         release()
         viewModelScope.launch {
-            c.recordings.delete(id)
+            c.recordings.moveToTrash(id)
             onDone()
         }
     }
