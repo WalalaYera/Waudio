@@ -34,10 +34,10 @@ sealed interface UpdateState {
 }
 
 /**
- * Busca versiones nuevas en las Releases de GitHub: sola, una vez al día al abrir la app, o cuando
+ * Busca versiones nuevas en la lista del repositorio: sola, una vez al día al abrir la app, o cuando
  * el usuario lo pide. El APK solo se descarga si el usuario lo pide. El SHA-256 detecta descargas dañadas; [ApkVerifier], archivos de otra persona.
  */
-class AppUpdater(private val context: Context, private val releasesUrl: String = RELEASES_URL) {
+class AppUpdater(private val context: Context, private val sources: List<String> = SOURCES) {
 
     // El APK de una actualización anterior ya no sirve: libera ~50 MB.
     private val dir = File(context.cacheDir, "updates").also { it.deleteRecursively() }
@@ -88,9 +88,10 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
     }
 
     private fun findNewer(now: Long = System.currentTimeMillis()): UpdateState {
-        // No se usa /releases/latest porque omite las versiones de prueba.
-        val json = open(releasesUrl).inputStream.use { it.readBytes().decodeToString() }
-        val newer = newestAfter(installedVersion, parseReleases(json))
+        val releases = firstAvailable(sources) { url ->
+            parseReleases(open(url).inputStream.use { it.readBytes().decodeToString() })
+        }
+        val newer = newestAfter(installedVersion, releases)
         prefs.edit().putLong(LAST_CHECK, now).putString(FOUND, newer?.encode()).apply()
         return if (newer == null) UpdateState.UpToDate else UpdateState.Available(newer)
     }
@@ -190,6 +191,9 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
         val code = conn.responseCode
         if (code != HttpURLConnection.HTTP_OK) {
             conn.disconnect()
+            if (code == HttpURLConnection.HTTP_FORBIDDEN || code == TOO_MANY_REQUESTS) {
+                throw UpdateException("GitHub no acepta más consultas desde tu red por ahora. Inténtalo en una hora o usa datos móviles.")
+            }
             throw UpdateException("El servidor de versiones respondió con un error ($code).")
         }
         return conn
@@ -204,12 +208,27 @@ class AppUpdater(private val context: Context, private val releasesUrl: String =
         private const val FOUND = "found"
         private const val DAY_MS = 24 * 60 * 60 * 1000L
 
-        /** Debe ser un repositorio público: la app no lleva ninguna clave de GitHub. */
-        private const val RELEASES_URL = "https://api.github.com/repos/WalalaYera/Waudio/releases?per_page=10"
+        private const val TOO_MANY_REQUESTS = 429
+
+        /**
+         * Primero el archivo que genera `herramientas/versiones.py`; la API queda de respaldo porque
+         * acepta solo 60 consultas por hora desde cada red. No se usa /releases/latest porque omite
+         * las versiones de prueba. El repositorio debe ser público: la app no lleva ninguna clave.
+         */
+        private val SOURCES = listOf(
+            "https://raw.githubusercontent.com/WalalaYera/Waudio/main/versiones.json",
+            "https://api.github.com/repos/WalalaYera/Waudio/releases?per_page=10",
+        )
     }
 }
 
-/** Lee la respuesta de GitHub. Omite las versiones sin APK arm64 o sin SHA-256 para verificarlo. */
+/** Lee la primera dirección que responda bien. Si fallan todas, lanza el error de la última. */
+internal fun <T> firstAvailable(urls: List<String>, read: (String) -> T): T {
+    urls.dropLast(1).forEach { url -> runCatching { read(url) }.onSuccess { return it } }
+    return read(urls.last())
+}
+
+/** Lee la lista de versiones, con el formato de la API de GitHub. Omite las versiones sin APK arm64 o sin SHA-256 para verificarlo. */
 private fun parseReleases(json: String): List<AppRelease> {
     val list = JSONArray(json)
     return (0 until list.length()).map { list.getJSONObject(it) }.mapNotNull { r ->

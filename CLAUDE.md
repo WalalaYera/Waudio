@@ -135,7 +135,7 @@ Regla: la supresión de ruido nunca se aplica antes del clasificador de sonidos,
 | Permisos: micrófono, notificaciones, segundo plano e instalar actualizaciones | ✅ | Ajustes → Permisos (`ui/settings/PermissionCards.kt`): muestra cuáles faltan y los vuelve a pedir; si Android ya no pregunta, abre los ajustes del teléfono. El de segundo plano lleva a la ficha de la app, sin el permiso de exención directa, que Play restringe |
 | Ajustes por categorías | ✅ | Cada una muestra su valor actual |
 | Descarga y borrado de modelos | ✅ | |
-| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee las Releases de GitHub al tocar el botón o sola, una vez al día al abrir la app; verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
+| Buscar e instalar la última versión | ✅ | `update/AppUpdater.kt`; lee `versiones.json` del repo (la API de GitHub queda de respaldo: solo acepta 60 consultas por hora desde cada red, y en la del usuario se agotaban) al tocar el botón o sola, una vez al día al abrir la app; verifica el SHA-256 y comprueba que el APK sea el mismo paquete con la misma firma (`update/ApkVerifier.kt`). Necesita que las Releases sean públicas y que el APK termine en `-arm64.apk` |
 | Aviso de versión nueva en la biblioteca | ✅ | `ui/library/UpdateBanner.kt`. "Ahora no" oculta el aviso de esa versión. Sin interruptor para apagar la búsqueda (decisión del usuario); Ajustes → Actualizaciones explica que consulta GitHub. No instalar sin preguntar mientras se use la llave de desarrollo |
 | Espacio usado: grabaciones, papelera, modelos y temporales | ✅ | Ajustes → Espacio usado (`ui/settings/StorageCards.kt`). Permite vaciar la papelera y borrar un modelo descargado que no es el elegido |
 | Audios y transcripciones fuera de la copia de seguridad en la nube | ✅ | `res/xml/data_extraction_rules.xml` y `backup_rules.xml`; solo se respaldan los ajustes |
@@ -194,5 +194,5 @@ Inspirado en [KODA](https://github.com/Ivorisnoob/Koda), que es GPL-3.0: se toma
 - Compilar: `./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
 - Pruebas: `./gradlew testDebugUnitTest` (división en frases, unión de tokens en palabras, exportación, búsqueda, remuestreo, reducción de ruido, WAV, reparación de M4A, espacio libre, copia de seguridad, línea de tiempo, orden de la biblioteca, contraste de las paletas y ondas del botón).
 - Los modelos se cambian en `AppContainer.kt`; sus contratos están en `ml/Models.kt`.
-- Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64.
+- Al publicar una versión: subir `versionCode` y `versionName`, compilar, crear la Release con `gh release create` y adjuntar el APK de arm64. Después correr `python herramientas/versiones.py` y subir `versiones.json` a `main`: **sin ese paso la app no se entera de la versión nueva**.
 - Textos de la app, comentarios y commits en español.
