@@ -37,6 +37,22 @@ object RecordingNotification {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
+    /** Con la burbuja abierta y sin grabar. El micrófono no se usa hasta tocar Grabar. */
+    fun ready(context: Context, channel: String, colors: ColorScheme, open: PendingIntent, close: PendingIntent): Notification =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setColor(colors.primary.toArgb())
+            .setContentTitle("Burbuja lista para grabar")
+            .setContentText("No se está grabando.")
+            .setContentIntent(open)
+            .addAction(0, "Cerrar burbuja", close)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
     private fun status(ui: RecorderUi): String {
         val state = when {
             ui.state == RecState.PAUSED -> "En pausa"

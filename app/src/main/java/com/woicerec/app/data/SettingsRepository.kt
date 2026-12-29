@@ -77,6 +77,8 @@ data class AppSettings(
     val asrModel: AsrModel = AsrModel.CANARY_180M,
     val language: String = "es",
     val autoTranscribe: Boolean = true,
+    /** Mostrar la burbuja al cambiar de app mientras se graba. */
+    val bubbleOnLeave: Boolean = false,
     val soundTags: Boolean = true,
     /** Ya vio el tutorial de inicio. */
     val onboardingDone: Boolean = false,
@@ -122,6 +124,7 @@ class SettingsRepository(private val context: Context) {
         val noiseLevel = stringPreferencesKey("noise_level")
         val askedNotifications = booleanPreferencesKey("asked_notifications")
         val lastBackupAt = longPreferencesKey("last_backup_at")
+        val bubbleOnLeave = booleanPreferencesKey("bubble_on_leave")
         val librarySort = stringPreferencesKey("library_sort")
     }
 
@@ -147,6 +150,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.asrModel] = s.asrModel.name
             prefs[Keys.language] = s.language
             prefs[Keys.autoTranscribe] = s.autoTranscribe
+            prefs[Keys.bubbleOnLeave] = s.bubbleOnLeave
             prefs[Keys.soundTags] = s.soundTags
             prefs[Keys.onboardingDone] = s.onboardingDone
             prefs[Keys.noiseModel] = s.noiseModel.name
@@ -181,6 +185,7 @@ class SettingsRepository(private val context: Context) {
             asrModel = enumOr(this[Keys.asrModel], d.asrModel),
             language = this[Keys.language]?.takeIf { it in LANGUAGES } ?: d.language,
             autoTranscribe = this[Keys.autoTranscribe] ?: d.autoTranscribe,
+            bubbleOnLeave = this[Keys.bubbleOnLeave] ?: d.bubbleOnLeave,
             soundTags = this[Keys.soundTags] ?: d.soundTags,
             onboardingDone = this[Keys.onboardingDone] ?: d.onboardingDone,
             noiseModel = enumOr(this[Keys.noiseModel], d.noiseModel),

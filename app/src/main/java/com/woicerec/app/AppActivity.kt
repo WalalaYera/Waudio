@@ -72,6 +72,16 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as WoiceRecApp).container.bubble.onAppVisible(true)
+    }
+
+    override fun onStop() {
+        (application as WoiceRecApp).container.bubble.onAppVisible(false)
+        super.onStop()
+    }
+
     companion object {
         /** Vuelve a la app como estaba, desde una notificación. */
         fun openIntent(context: Context): PendingIntent = PendingIntent.getActivity(

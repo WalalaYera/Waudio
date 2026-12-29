@@ -87,6 +87,7 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 | Recuperación si la app se cierra de golpe | El audio se escribe en trozos que se entienden por sí solos; al abrir la app se rehace el índice del archivo, con sus marcas |
 | Avisos de poco espacio y de micrófono en silencio | Si el espacio se agota, detiene y guarda. Si otra app toma el micrófono, lo muestra sin hacer ruido |
 | Seguir con la pantalla apagada o en otra app | Servicio en primer plano, con una notificación para pausar, marcar y detener que usa los colores de tu paleta |
+| Burbuja sobre otras apps | Una píldora que se arrastra, con grabar, pausar, marcar y detener. Es opcional y pide el permiso Mostrar sobre otras apps |
 | Marcas | Guardan el momento exacto. Al reproducir, tocarlas salta a ese punto |
 | Ondas que reaccionan al sonido | Siguen el volumen del micrófono. Con voz forman una flor; con otros sonidos, una estrella (desde Android 10, con Silero VAD en vivo) |
 | Importar audio y video | Botón **+** o menú Compartir de otras apps |
@@ -121,7 +122,7 @@ Hay dos modelos para elegir. Se usan en su versión comprimida (int8):
 
 ### Privacidad y seguridad
 
-- **Permisos.** Micrófono para grabar, notificaciones para controlar la grabación, internet para descargar modelos y actualizaciones, e instalación de apps para actualizarse.
+- **Permisos.** Micrófono para grabar, notificaciones para controlar la grabación, mostrar sobre otras apps solo si usas la burbuja, internet para descargar modelos y actualizaciones, e instalación de apps para actualizarse.
 - **Copia de seguridad.** Los audios y las transcripciones quedan fuera de la copia en la nube de Android; solo se respaldan los ajustes. En Ajustes → Copia de seguridad puedes guardar todo en un archivo ZIP y restaurarlo después, también en otro teléfono. Hazlo antes de desinstalar la app, porque ahí se borran las grabaciones. El ZIP no va cifrado.
 - **Actualizaciones.** La búsqueda diaria consulta GitHub, que ve la dirección IP como cualquier sitio web; no se envía nada tuyo ni de tus grabaciones. Antes de instalar, la app verifica la huella SHA-256 del archivo, y que sea la misma app con la misma firma.
 

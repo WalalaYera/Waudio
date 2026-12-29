@@ -27,6 +27,16 @@ class RecorderViewModel(private val app: WoiceRecApp) : ViewModel() {
     /** Si se oye voz ahora; ver [com.woicerec.app.audio.VoiceMonitor]. */
     fun voice() = app.container.voiceMonitor.voice()
 
+    /** Si la burbuja quedó abierta desde esta pantalla. */
+    val bubbleOpen = app.container.bubble.open
+
+    fun openBubble() {
+        runCatching { RecordingService.openBubble(app) }
+            .onFailure { session.fail("Android no permitió abrir la burbuja.") }
+    }
+
+    fun closeBubble() = RecordingService.closeBubble(app)
+
     fun start() {
         // Android la rechaza si la app dejó de estar visible justo al tocar el botón.
         runCatching { RecordingService.start(app) }

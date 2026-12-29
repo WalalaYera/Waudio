@@ -12,18 +12,30 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.woicerec.app.AppActivity
 import com.woicerec.app.WoiceRecApp
+import com.woicerec.app.bubble.BubbleActions
+import com.woicerec.app.bubble.BubblePill
+import com.woicerec.app.bubble.BubbleState
+import com.woicerec.app.bubble.BubbleWindow
 import com.woicerec.app.ui.formatDuration
+import com.woicerec.app.ui.theme.WoiceRecTheme
 import com.woicerec.app.ui.theme.colorSchemeOutsideApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -38,6 +50,36 @@ class RecordingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastStartId = 0
     private var active = false
+    /** Entre que se pide grabar y el micrófono responde. */
+    private var starting = false
+    /** Se está grabando o mostrando "Guardada". */
+    private val busy = MutableStateFlow(false)
+    private val bubble by lazy { container.bubble }
+    private val window by lazy {
+        BubbleWindow(
+            context = this,
+            state = bubble,
+            onDismiss = ::closeBubble,
+            content = { inner ->
+                val settings by container.currentSettings.collectAsState()
+                WoiceRecTheme(settings, inner)
+            },
+            pill = {
+                val ui by session.ui.collectAsState()
+                val saved by bubble.saved.collectAsState()
+                BubblePill(ui, saved, bubbleActions)
+            },
+        )
+    }
+    private val bubbleActions = BubbleActions(
+        // El servicio ya está en primer plano: no se vuelve a pedir, porque ahora la app no está visible.
+        record = { begin() },
+        pause = { session.pause() },
+        resume = { session.resume() },
+        mark = { session.addMark() },
+        stop = { session.stop() },
+        close = { closeBubble() },
+    )
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -50,13 +92,47 @@ class RecordingService : Service() {
         scope.launch {
             val changes = session.ui.distinctUntilChangedBy { Triple(it.state, it.marks.size, it.silenced) }
             // Los ajustes también cuentan: ahí está la paleta.
-            combine(changes, container.currentSettings) { _, _ -> session.ui.value }.collect { ui ->
+            combine(changes, container.currentSettings, bubble.open) { _, _, _ -> session.ui.value }.collectLatest { ui ->
                 if (ui.state != RecState.IDLE) {
                     active = true
+                    busy.value = true
                     manager.notify(NOTIFICATION_ID, notification(ui))
-                } else if (active) {
+                    return@collectLatest
+                }
+                if (active) {
                     active = false
-                    finish()
+                    releaseWakeLock()
+                    if (bubble.hidden.value) {
+                        // Se quitó mientras se grababa: no vuelve sola al terminar.
+                        busy.value = false
+                        bubble.open.value = false
+                        bubble.hidden.value = false
+                    } else if (window.isShowing && ui.error == null) {
+                        try {
+                            bubble.saved.value = true
+                            delay(SAVED_MS)
+                        } finally {
+                            bubble.saved.value = false
+                        }
+                    }
+                }
+                busy.value = false
+                settle()
+            }
+        }
+        scope.launch {
+            combine(bubble.open, bubble.hidden, bubble.appVisible, busy, container.currentSettings) { _, _, _, _, settings ->
+                // Con los valores de ahora: si cambian varios juntos, no parpadea por uno a medio camino.
+                BubbleState.visible(
+                    bubble.open.value, bubble.hidden.value, bubble.appVisible.value, busy.value, settings.bubbleOnLeave,
+                )
+            }.distinctUntilChanged().collect { visible -> if (visible) window.show() else window.hide() }
+        }
+        scope.launch {
+            // Con otra app en pantalla, el motivo escrito en Grabar no se vería.
+            session.ui.map { it.error }.distinctUntilChanged().collect { error ->
+                if (error != null && !bubble.appVisible.value) {
+                    RecordingAlert.show(this@RecordingService, "Problema con la grabación", error)
                 }
             }
         }
@@ -85,36 +161,75 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         when (intent?.action) {
-            ACTION_START -> begin()
+            ACTION_START -> if (foreground()) begin()
+            ACTION_BUBBLE -> {
+                bubble.open.value = true
+                foreground()
+            }
+            ACTION_CLOSE_BUBBLE -> closeBubble()
             ACTION_PAUSE -> session.pause()
             ACTION_RESUME -> session.resume()
             ACTION_MARK -> session.addMark()
             ACTION_STOP -> session.stop()
         }
-        if (intent?.action != ACTION_START && session.ui.value.state == RecState.IDLE) finish()
+        if (intent?.action != ACTION_START) settle()
         return START_NOT_STICKY
     }
 
+    /**
+     * Pasa a primer plano. Hacerlo con la app visible es lo que después permite empezar a grabar desde
+     * la burbuja con otra app en pantalla: Android no deja abrir el micrófono de otra forma.
+     */
+    private fun foreground(): Boolean = try {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(session.ui.value), type)
+        true
+    } catch (e: Exception) {
+        session.fail("Android no permitió grabar en segundo plano.")
+        bubble.open.value = false
+        finish()
+        false
+    }
+
     private fun begin() {
-        try {
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(session.ui.value), type)
-        } catch (e: Exception) {
-            session.fail("Android no permitió grabar en segundo plano.")
-            finish()
-            return
-        }
+        if (starting) return
+        starting = true
         if (wakeLock == null) {
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WoiceRec:grabacion")
                 .apply { acquire(MAX_WAKE_MS) }
         }
-        scope.launch { if (!session.start() && !active) finish() }
+        scope.launch {
+            session.start()
+            starting = false
+            settle()
+        }
+    }
+
+    /** Sin nada que grabar, el servicio sigue solo si la burbuja está abierta. */
+    private fun settle() {
+        // Con lastStartId en 0 el servicio recién se crea y todavía no sabe para qué.
+        if (lastStartId == 0 || starting || bubble.saved.value || session.ui.value.state != RecState.IDLE) return
+        if (bubble.open.value) {
+            releaseWakeLock()
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(session.ui.value))
+        } else {
+            finish()
+        }
+    }
+
+    /** Quita la burbuja. Si se está grabando, la grabación sigue en la notificación. */
+    private fun closeBubble() {
+        if (session.ui.value.state == RecState.IDLE) bubble.open.value = false else bubble.hidden.value = true
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
     }
 
     private fun finish() {
-        wakeLock?.let { if (it.isHeld) it.release() }
-        wakeLock = null
+        releaseWakeLock()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         // Con el id: si justo se pidió otra grabación, el servicio no se detiene.
         stopSelf(lastStartId)
@@ -122,25 +237,33 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         session.stop()
-        wakeLock?.let { if (it.isHeld) it.release() }
+        window.hide()
+        bubble.open.value = false
+        bubble.saved.value = false
+        releaseWakeLock()
         scope.cancel()
         super.onDestroy()
     }
 
-    private fun notification(ui: RecorderUi): Notification = RecordingNotification.build(
-        this, CHANNEL, ui, colorSchemeOutsideApp(this, container.currentSettings.value),
-        RecordingNotification.Actions(
-            toggle = action(if (ui.state == RecState.PAUSED) ACTION_RESUME else ACTION_PAUSE),
-            mark = action(ACTION_MARK),
-            stop = action(ACTION_STOP),
-            open = AppActivity.openIntent(this),
-        ),
+    private fun notification(ui: RecorderUi): Notification {
+        val colors = colorSchemeOutsideApp(this, container.currentSettings.value)
+        if (ui.state == RecState.IDLE && bubble.open.value) {
+            return RecordingNotification.ready(this, CHANNEL, colors, AppActivity.openIntent(this), action(ACTION_CLOSE_BUBBLE))
+        }
+        return RecordingNotification.build(this, CHANNEL, ui, colors, actions(ui))
+    }
+
+    private fun actions(ui: RecorderUi) = RecordingNotification.Actions(
+        toggle = action(if (ui.state == RecState.PAUSED) ACTION_RESUME else ACTION_PAUSE),
+        mark = action(ACTION_MARK),
+        stop = action(ACTION_STOP),
+        open = AppActivity.openIntent(this),
     )
 
     /** Con el tema del sistema, los colores dependen del modo oscuro. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (active) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(session.ui.value))
+        if (active || bubble.open.value) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(session.ui.value))
     }
 
     private fun action(name: String) = PendingIntent.getService(
@@ -152,6 +275,9 @@ class RecordingService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val MAX_WAKE_MS = 12 * 60 * 60 * 1000L
         private const val ACTION_START = "com.woicerec.app.START"
+        private const val SAVED_MS = 1_600L
+        private const val ACTION_BUBBLE = "com.woicerec.app.BUBBLE"
+        private const val ACTION_CLOSE_BUBBLE = "com.woicerec.app.CLOSE_BUBBLE"
         private const val ACTION_PAUSE = "com.woicerec.app.PAUSE"
         private const val ACTION_RESUME = "com.woicerec.app.RESUME"
         private const val ACTION_MARK = "com.woicerec.app.MARK"
@@ -161,5 +287,15 @@ class RecordingService : Service() {
         fun start(context: Context) = ContextCompat.startForegroundService(
             context, Intent(context, RecordingService::class.java).setAction(ACTION_START),
         )
+
+        /** Abre la burbuja lista para grabar. Llamar en las mismas condiciones que [start]. */
+        fun openBubble(context: Context) = ContextCompat.startForegroundService(
+            context, Intent(context, RecordingService::class.java).setAction(ACTION_BUBBLE),
+        )
+
+        /** Llamar con la app visible. */
+        fun closeBubble(context: Context) {
+            context.startService(Intent(context, RecordingService::class.java).setAction(ACTION_CLOSE_BUBBLE))
+        }
     }
 }

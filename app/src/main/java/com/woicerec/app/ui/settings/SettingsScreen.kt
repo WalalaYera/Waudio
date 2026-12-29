@@ -225,6 +225,21 @@ private fun recording(s: AppSettings, set: SetSettings): List<SettingCard> = lis
             set { it.copy(autoTranscribe = v) }
         }
     },
+    {
+        val context = LocalContext.current
+        val allowed = isGranted(AppPermission.OVERLAY)
+        Toggle("Burbuja al salir de la app", "Aparece si estás grabando y abres otra app.", s.bubbleOnLeave) { v ->
+            set { it.copy(bubbleOnLeave = v) }
+            if (v && !allowed) AppPermission.OVERLAY.openSettings(context)
+        }
+        if (s.bubbleOnLeave && !allowed) {
+            Note("Falta el permiso Mostrar sobre otras apps.")
+            BouncyButton(
+                { AppPermission.OVERLAY.openSettings(context) },
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) { ButtonText("Abrir los ajustes del teléfono") }
+        }
+    },
 )
 
 private fun transcription(s: AppSettings, set: SetSettings): List<SettingCard> = listOf(

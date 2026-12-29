@@ -24,6 +24,7 @@ import com.woicerec.app.audio.RecordingAlert
 import com.woicerec.app.audio.RecordingSession
 import com.woicerec.app.audio.VoiceMonitor
 import com.woicerec.app.audio.WavFile
+import com.woicerec.app.bubble.BubbleState
 import com.woicerec.app.data.AppDatabase
 import com.woicerec.app.data.AppSettings
 import com.woicerec.app.data.BackdropPhoto
@@ -82,6 +83,8 @@ class AppContainer(private val context: Context, private val appScope: Coroutine
         onAutoStop = { reason -> RecordingAlert.show(context, "La grabación se detuvo", reason) },
     )
 
+    /** La burbuja para grabar sobre otras apps. */
+    val bubble = BubbleState()
     val voiceMonitor = VoiceMonitor(context.assets)
     val updater = AppUpdater(context)
     val backdropPhoto = BackdropPhoto(context)

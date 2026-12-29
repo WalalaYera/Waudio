@@ -61,13 +61,23 @@ internal enum class AppPermission(
             "Toca el botón, entra en Batería y elige Sin restricciones.",
         "Abrir los ajustes de la app",
     ),
-    INSTALL("Instalar actualizaciones", "Para instalar las versiones nuevas desde Waudio.", "Abrir los ajustes del teléfono");
+    INSTALL("Instalar actualizaciones", "Para instalar las versiones nuevas desde Waudio.", "Abrir los ajustes del teléfono"),
+    OVERLAY(
+        "Mostrar sobre otras apps",
+        "Solo si quieres usar la burbuja para grabar. Si Android no te deja activarlo, abre la información de la app " +
+            "en los ajustes del teléfono, toca ⋮ y elige Permitir ajustes restringidos.",
+        "Abrir los ajustes del teléfono",
+    );
+
+    /** Hace falta solo para algo que se activa aparte: no se cuenta entre los que faltan. */
+    val optional: Boolean get() = this == OVERLAY
 
     fun isGranted(context: Context): Boolean = when (this) {
         MICROPHONE -> ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         NOTIFICATIONS -> NotificationManagerCompat.from(context).areNotificationsEnabled()
         BACKGROUND -> context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         INSTALL -> context.packageManager.canRequestPackageInstalls()
+        OVERLAY -> Settings.canDrawOverlays(context)
     }
 
     fun openSettings(context: Context) {
@@ -79,6 +89,8 @@ internal enum class AppPermission(
             NOTIFICATIONS ->
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             INSTALL -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app)
+            // Desde Android 11 abre la lista de apps, y hay que elegir Waudio.
+            OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)
         }
         try {
             context.startActivity(intent)
@@ -90,14 +102,14 @@ internal enum class AppPermission(
 
 /** Estado de [permission]; se vuelve a mirar al regresar de un diálogo o de los ajustes del teléfono. */
 @Composable
-private fun isGranted(permission: AppPermission): Boolean {
+internal fun isGranted(permission: AppPermission): Boolean {
     val context = LocalContext.current
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     return remember(state) { permission.isGranted(context) }
 }
 
 @Composable
-internal fun permissionsSummary(): String = when (val missing = AppPermission.entries.count { !isGranted(it) }) {
+internal fun permissionsSummary(): String = when (val missing = AppPermission.entries.count { !isGranted(it) && !it.optional }) {
     0 -> "Todo permitido"
     1 -> "Falta 1 por permitir"
     else -> "Faltan $missing por permitir"
