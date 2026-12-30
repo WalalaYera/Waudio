@@ -46,4 +46,13 @@ class BubbleStateTest {
         assertEquals(780, BubbleState.inside(2000, 300, 1080))
         assertEquals(0, BubbleState.inside(50, 1200, 1080))
     }
+
+    @Test
+    fun `cada momento de la grabacion tiene su aspecto`() {
+        assertEquals(BubbleLook.READY, BubbleState.look(recording = false, saved = false, collapsed = false))
+        assertEquals(BubbleLook.OPEN, BubbleState.look(recording = true, saved = false, collapsed = false))
+        assertEquals(BubbleLook.CLOSED, BubbleState.look(recording = true, saved = false, collapsed = true))
+        // Se detuvo con los botones escondidos.
+        assertEquals(BubbleLook.SAVED, BubbleState.look(recording = false, saved = true, collapsed = true))
+    }
 }

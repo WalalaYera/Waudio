@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import com.woicerec.app.AppActivity
 import com.woicerec.app.WoiceRecApp
 import com.woicerec.app.bubble.BubbleActions
+import com.woicerec.app.bubble.BubbleLook
 import com.woicerec.app.bubble.BubblePill
 import com.woicerec.app.bubble.BubbleState
 import com.woicerec.app.bubble.BubbleWindow
@@ -35,7 +36,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -64,10 +67,9 @@ class RecordingService : Service() {
                 val settings by container.currentSettings.collectAsState()
                 WoiceRecTheme(settings, inner)
             },
-            pill = {
+            pill = { look, opening ->
                 val ui by session.ui.collectAsState()
-                val saved by bubble.saved.collectAsState()
-                BubblePill(ui, saved, bubbleActions)
+                BubblePill(ui, look, opening, bubble, bubbleActions)
             },
         )
     }
@@ -127,6 +129,15 @@ class RecordingService : Service() {
                     bubble.open.value, bubble.hidden.value, bubble.appVisible.value, busy.value, settings.bubbleOnLeave,
                 )
             }.distinctUntilChanged().collect { visible -> if (visible) window.show() else window.hide() }
+        }
+        scope.launch {
+            val recording = session.ui.map { it.state != RecState.IDLE }.distinctUntilChanged()
+                .onEach { if (it) bubble.collapsed.value = false }
+            combine(recording, bubble.saved, bubble.collapsed, busy) { _, _, _, _ ->
+                BubbleState.look(session.ui.value.state != RecState.IDLE, bubble.saved.value, bubble.collapsed.value)
+                    // Recién detenida y todavía sin "Guardada": espera, o "Grabar" parpadearía entre medio.
+                    .takeUnless { it == BubbleLook.READY && busy.value }
+            }.filterNotNull().distinctUntilChanged().collect(window::look)
         }
         scope.launch {
             // Con otra app en pantalla, el motivo escrito en Grabar no se vería.

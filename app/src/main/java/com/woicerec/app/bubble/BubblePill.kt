@@ -1,12 +1,8 @@
 package com.woicerec.app.bubble
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -29,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -50,7 +50,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.woicerec.app.R
 import com.woicerec.app.audio.RecState
@@ -60,6 +61,7 @@ import com.woicerec.app.ui.cappedSp
 import com.woicerec.app.ui.formatDuration
 import com.woicerec.app.ui.recorder.loudness
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -76,14 +78,27 @@ class BubbleActions(
 /** Espacio transparente alrededor de la píldora, para que quepa su sombra. */
 val BubbleMargin = 8.dp
 private const val COLLAPSE_MS = 4_000L
+private val ActionSize = 44.dp
+private val ActionGap = 3.dp
+/** Ancho de los tres botones juntos. */
+private val ActionsWidth = ActionSize * 3 + ActionGap * 2
 
 /**
  * La píldora que flota sobre otras apps. Lista para grabar, grabando, en pausa o recién guardada.
  * Al grabar se achica sola si no se toca, y queda solo la cuerda del logo con el tiempo.
  */
 @Composable
-fun BubblePill(ui: RecorderUi, saved: Boolean, actions: BubbleActions) {
+fun BubblePill(ui: RecorderUi, look: BubbleLook, opening: Boolean, state: BubbleState, actions: BubbleActions) {
     val colors = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(look == BubbleLook.OPEN) }
+    val reveal = remember { Animatable(if (opening) 0f else 1f) }
+    if (look == BubbleLook.OPEN) {
+        LaunchedEffect(open) {
+            if (open) state.collapsed.value = false
+            reveal.animateTo(if (open) 1f else 0f, spring(Spring.DampingRatioNoBouncy, stiffness = 500f))
+            if (!open) state.collapsed.value = true
+        }
+    }
     Surface(
         shape = CircleShape,
         color = colors.surfaceContainer,
@@ -91,13 +106,19 @@ fun BubblePill(ui: RecorderUi, saved: Boolean, actions: BubbleActions) {
         shadowElevation = 5.dp,
         // Sin el borde se perdería sobre una app del mismo color.
         border = BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.16f)),
-        modifier = Modifier.padding(BubbleMargin),
+        modifier = Modifier
+            .then(if (look == BubbleLook.OPEN) Modifier.keepRoom({ reveal.value }, state.onLeft) else Modifier)
+            .padding(BubbleMargin),
     ) {
         Row(Modifier.height(52.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                ui.state != RecState.IDLE -> Recording(ui, actions)
-                saved -> Saved()
-                else -> Ready(actions)
+            when (look) {
+                BubbleLook.READY -> Ready(actions)
+                BubbleLook.OPEN -> {
+                    Status(ui, open) { open = !open }
+                    Actions(ui, actions, open, { open = false }, { reveal.value }, state)
+                }
+                BubbleLook.CLOSED -> Status(ui, open = false) { state.collapsed.value = false }
+                BubbleLook.SAVED -> Saved()
             }
         }
     }
@@ -141,29 +162,23 @@ private fun Saved() {
     }
 }
 
+/** La cuerda con el tiempo. Tocarla muestra u oculta los botones. */
 @Composable
-private fun Recording(ui: RecorderUi, actions: BubbleActions) {
+private fun Status(ui: RecorderUi, open: Boolean, toggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val recording = ui.state == RecState.RECORDING
-    var open by remember { mutableStateOf(true) }
-    var touches by remember { mutableIntStateOf(0) }
-    val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(open, touches, ui.state) {
-        if (!open) return@LaunchedEffect
-        // Con TalkBack Android pide más tiempo, o que no se cierre nunca.
-        delay(
-            accessibility?.calculateRecommendedTimeoutMillis(COLLAPSE_MS, containsIcons = true, containsControls = true)
-                ?: COLLAPSE_MS,
-        )
-        open = false
-    }
-
     val status = if (!recording) "En pausa" else if (ui.silenced) "Sin sonido" else "Grabando"
     Row(
         Modifier
             .fillMaxHeight()
             .clip(CircleShape)
-            .clickable(onClickLabel = if (open) "Ocultar los botones" else "Mostrar los botones") { open = !open }
+            // Sin la sombra de presionado: ocupaba media píldora y seguía ahí mientras cambiaba de tamaño.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = if (open) "Ocultar los botones" else "Mostrar los botones",
+                onClick = toggle,
+            )
             // El tiempo no va en la descripción: TalkBack lo leería cada segundo.
             .semantics(mergeDescendants = true) { contentDescription = status; role = Role.Button }
             .padding(horizontal = 10.dp),
@@ -177,17 +192,41 @@ private fun Recording(ui: RecorderUi, actions: BubbleActions) {
         )
         Text(formatDuration(ui.elapsedMs), style = pillText(), maxLines = 1)
     }
-    val bounce = spring<IntSize>(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
-    AnimatedVisibility(
-        open,
-        enter = expandHorizontally(bounce) + fadeIn(),
-        exit = shrinkHorizontally(bounce) + fadeOut(),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+}
+
+/** Pausar, marcar y detener. Si no se tocan, se esconden solos. */
+@Composable
+private fun Actions(
+    ui: RecorderUi,
+    actions: BubbleActions,
+    open: Boolean,
+    collapse: () -> Unit,
+    reveal: () -> Float,
+    state: BubbleState,
+) {
+    val colors = MaterialTheme.colorScheme
+    val recording = ui.state == RecState.RECORDING
+    var touches by remember { mutableIntStateOf(0) }
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(open, touches, ui.state, state.dragging) {
+        if (!open || state.dragging) return@LaunchedEffect
+        // Con TalkBack Android pide más tiempo, o que no se cierre nunca.
+        delay(
+            accessibility?.calculateRecommendedTimeoutMillis(COLLAPSE_MS, containsIcons = true, containsControls = true)
+                ?: COLLAPSE_MS,
+        )
+        collapse()
+    }
+
+    // Cerrada del todo no existen: así TalkBack no los encuentra.
+    val present by remember { derivedStateOf { reveal() > 0f } }
+    if (open || present) {
+        Row(Modifier.revealed(reveal, state.onLeft), horizontalArrangement = Arrangement.spacedBy(ActionGap)) {
             PillButton(
                 if (recording) "Pausar" else "Reanudar",
                 { touches++; if (recording) actions.pause() else actions.resume() },
                 RoundedCornerShape(22.dp, 10.dp, 10.dp, 22.dp), colors.surfaceContainerHigh, colors.onSurface,
+                Modifier.growing(0, reveal, state.onLeft),
             ) {
                 Icon(painterResource(if (recording) R.drawable.ic_pause else R.drawable.ic_mic), null, Modifier.size(22.dp))
             }
@@ -205,10 +244,12 @@ private fun Recording(ui: RecorderUi, actions: BubbleActions) {
                 RoundedCornerShape(10.dp),
                 if (flash) colors.secondaryContainer else colors.surfaceContainerHigh,
                 if (flash) colors.onSecondaryContainer else colors.onSurface,
+                Modifier.growing(1, reveal, state.onLeft),
             ) { Icon(painterResource(R.drawable.ic_flag), null, Modifier.size(22.dp)) }
             PillButton(
                 "Detener y guardar", actions.stop,
                 RoundedCornerShape(10.dp, 22.dp, 22.dp, 10.dp), colors.primary, colors.onPrimary,
+                Modifier.growing(2, reveal, state.onLeft),
             ) { Icon(painterResource(R.drawable.ic_stop), null, Modifier.size(22.dp)) }
         }
     }
@@ -221,6 +262,7 @@ private fun PillButton(
     shape: Shape,
     container: Color,
     content: Color,
+    modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -230,8 +272,41 @@ private fun PillButton(
         color = container,
         contentColor = content,
         interactionSource = source,
-        modifier = Modifier.size(44.dp).bouncy(source).semantics { role = Role.Button; contentDescription = description },
+        modifier = modifier.size(ActionSize).bouncy(source).semantics { role = Role.Button; contentDescription = description },
     ) { Box(contentAlignment = Alignment.Center) { icon() } }
+}
+
+/** Parte visible de los botones, en píxeles, cuando están abiertos en [reveal] (0..1). */
+private fun Density.revealedWidth(reveal: Float): Int = (ActionsWidth.roundToPx() * reveal.coerceIn(0f, 1f)).roundToInt()
+
+/**
+ * Deja al lado de la píldora el espacio que todavía no ocupan los botones, para que la ventana mida lo
+ * mismo durante toda la animación. Cambiar el tamaño de la ventana en cada cuadro la hacía parpadear.
+ * Al terminar de cerrarse, [BubbleWindow] pasa a una ventana sin ese espacio, que no tapa la app de abajo.
+ */
+private fun Modifier.keepRoom(reveal: () -> Float, onLeft: Boolean): Modifier = layout { measurable, constraints ->
+    val room = ActionsWidth.roundToPx() - revealedWidth(reveal())
+    val pill = measurable.measure(constraints.copy(minWidth = 0))
+    layout(pill.width + room, pill.height) { pill.place(if (onLeft) 0 else room, 0) }
+}
+
+/** Ocupa solo el ancho ya descubierto, con los botones quietos en la pantalla: es la píldora la que se estira. */
+private fun Modifier.revealed(reveal: () -> Float, onLeft: Boolean): Modifier = layout { measurable, _ ->
+    val buttons = measurable.measure(Constraints())
+    val width = revealedWidth(reveal())
+    layout(width, buttons.height) { buttons.place(if (onLeft) 0 else width - buttons.width, 0) }
+}
+
+/** El botón número [index] crece justo en el ancho que se va descubriendo: nunca se ve cortado. */
+private fun Modifier.growing(index: Int, reveal: () -> Float, onLeft: Boolean): Modifier = graphicsLayer {
+    // Se descubren desde el borde de la pantalla hacia el centro.
+    val turn = if (onLeft) index else 2 - index
+    val shown = (revealedWidth(reveal()) - turn * (ActionSize + ActionGap).toPx()) / ActionSize.toPx()
+    val scale = shown.coerceIn(0f, 1f)
+    scaleX = scale
+    scaleY = scale
+    alpha = scale
+    transformOrigin = TransformOrigin(if (onLeft) 0f else 1f, 0.5f)
 }
 
 /** El tiempo no crece con la letra grande del sistema, o la píldora taparía media pantalla. */

@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
+import androidx.core.animation.doOnEnd
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -54,11 +56,15 @@ class BubbleWindow(
     private val state: BubbleState,
     private val onDismiss: () -> Unit,
     private val content: @Composable (inner: @Composable () -> Unit) -> Unit,
-    private val pill: @Composable () -> Unit,
+    /** El segundo valor dice si los botones se abren con animación o ya aparecen abiertos. */
+    private val pill: @Composable (BubbleLook, Boolean) -> Unit,
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
     private var bubble: Shown? = null
+    /** Ventanas ya reemplazadas, que siguen debajo hasta que la nueva se haya dibujado. */
+    private val leaving = mutableListOf<Shown>()
+    private var look = BubbleLook.READY
     private var trash: Shown? = null
     private var overTrash by mutableStateOf(false)
     private var settling: ValueAnimator? = null
@@ -70,10 +76,38 @@ class BubbleWindow(
         if (bubble != null) return true
         if (!canShow(context)) return false
         val params = params().apply {
-            gravity = Gravity.TOP or if (state.onLeft) Gravity.LEFT else Gravity.RIGHT
             y = state.top ?: (120 * density).roundToInt()
         }
-        val shown = Shown(DragLayout(context), params, pill)
+        // Al volver a aparecer muestra los botones.
+        state.collapsed.value = false
+        if (look == BubbleLook.CLOSED) look = BubbleLook.OPEN
+        return place(params, opening = false)
+    }
+
+    /** Cambia lo que muestra la píldora. */
+    fun look(next: BubbleLook) {
+        look = next
+        refresh()
+    }
+
+    /**
+     * Pone otra ventana con el tamaño nuevo encima de la anterior, en vez de cambiarle el tamaño. Pegada a
+     * la derecha, agrandarla la mueve, y Android dibuja un cuadro con lo anterior en el lugar equivocado.
+     */
+    private fun refresh() {
+        val old = bubble ?: return
+        // Con el dedo encima o yendo hacia el borde espera: al terminar se vuelve a llamar.
+        if (old.look == look || (old.root as DragLayout).touched || settling?.isRunning == true) return
+        val params = params().apply { y = old.params.y }
+        if (!place(params, opening = old.look == BubbleLook.CLOSED && look == BubbleLook.OPEN)) return
+        leaving += old
+        bubble?.root?.doOnPreDraw { it.postDelayed({ if (leaving.remove(old)) old.remove() }, OVERLAP_MS) }
+    }
+
+    private fun place(params: LayoutParams, opening: Boolean): Boolean {
+        val look = look
+        val shown = Shown(DragLayout(context), params, look) { pill(look, opening) }
+        shown.dock(state.onLeft)
         if (!shown.add()) return false
         bubble = shown
         return true
@@ -82,9 +116,12 @@ class BubbleWindow(
     fun hide() {
         settling?.cancel()
         settling = null
+        state.dragging = false
         hideTrash()
         bubble?.remove()
         bubble = null
+        leaving.forEach { it.remove() }
+        leaving.clear()
     }
 
     private fun showTrash() {
@@ -95,7 +132,7 @@ class BubbleWindow(
             y = (32 * density).roundToInt()
             flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
         }
-        trash = Shown(FrameLayout(context), params) { Trash(overTrash) }.takeIf { it.add() }
+        trash = Shown(FrameLayout(context), params, null) { Trash(overTrash) }.takeIf { it.add() }
     }
 
     private fun hideTrash() {
@@ -110,13 +147,22 @@ class BubbleWindow(
     )
 
     /** Una ventana con contenido de Compose, que fuera de una Activity necesita su propio ciclo de vida. */
-    private inner class Shown(val root: FrameLayout, val params: LayoutParams, body: @Composable () -> Unit) {
+    private inner class Shown(
+        val root: FrameLayout,
+        val params: LayoutParams,
+        val look: BubbleLook?,
+        body: @Composable () -> Unit,
+    ) {
         private val owner = Owner()
 
         init {
             root.setViewTreeLifecycleOwner(owner)
             root.setViewTreeSavedStateRegistryOwner(owner)
             root.addView(ComposeView(context).apply { setContent { content(body) } })
+        }
+
+        fun dock(left: Boolean) {
+            params.gravity = Gravity.TOP or if (left) Gravity.LEFT else Gravity.RIGHT
         }
 
         fun add(): Boolean = try {
@@ -160,8 +206,21 @@ class BubbleWindow(
         private var startX = 0
         private var startY = 0
         private var dragging = false
+        /** Hay un dedo encima: cambiar de ventana ahora cortaría el gesto. */
+        var touched = false
+            private set
         /** Espacio de la pantalla sin las barras del sistema. */
         private val area = Rect()
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) touched = true
+            val handled = super.dispatchTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                touched = false
+                refresh()
+            }
+            return handled
+        }
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
@@ -196,9 +255,11 @@ class BubbleWindow(
         }
 
         private fun startDrag() {
-            val shown = bubble ?: return
+            // Si ya la reemplazó otra ventana, no se arrastra.
+            val shown = bubble?.takeIf { it.root === this } ?: return
             settling?.cancel()
             dragging = true
+            state.dragging = true
             getWindowVisibleDisplayFrame(area)
             val at = IntArray(2).also(::getLocationOnScreen)
             startX = at[0] - area.left
@@ -224,6 +285,7 @@ class BubbleWindow(
 
         private fun drop(dismiss: Boolean) {
             dragging = false
+            state.dragging = false
             hideTrash()
             val shown = bubble ?: return
             if (dismiss) {
@@ -241,17 +303,21 @@ class BubbleWindow(
                     params.x = it.animatedValue as Int
                     // Al llegar se ancla a ese borde: así crece y se achica hacia el centro.
                     if (it.animatedFraction == 1f) {
-                        params.gravity = Gravity.TOP or if (state.onLeft) Gravity.LEFT else Gravity.RIGHT
+                        shown.dock(state.onLeft)
                         params.x = 0
                     }
                     shown.update()
                 }
+                doOnEnd { refresh() }
                 start()
             }
         }
     }
 
     companion object {
+        /** Lo que siguen juntas la ventana nueva y la anterior. Muestran lo mismo, así que no se nota. */
+        private const val OVERLAP_MS = 100L
+
         fun canShow(context: Context): Boolean = Settings.canDrawOverlays(context)
     }
 }
