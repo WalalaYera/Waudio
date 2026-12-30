@@ -1,5 +1,16 @@
 [
   {
+    "tag_name": "v0.20.1",
+    "assets": [
+      {
+        "name": "Waudio-0.20.1-arm64.apk",
+        "size": 48429870,
+        "digest": "sha256:86efce17d9fe97ccb363d3df9367a84e8a3dd11d645498a33636af2d3445d7ce",
+        "browser_download_url": "https://github.com/WalalaYera/Waudio/releases/download/v0.20.1/Waudio-0.20.1-arm64.apk"
+      }
+    ]
+  },
+  {
     "tag_name": "v0.20.0",
     "assets": [
       {
@@ -18,17 +29,6 @@
         "size": 48396250,
         "digest": "sha256:fca82832c317b2cb3b37ec5fd7b8a18397f491b5208ffd4b148870235f557de7",
         "browser_download_url": "https://github.com/WalalaYera/Waudio/releases/download/v0.19.1/Waudio-0.19.1-arm64.apk"
-      }
-    ]
-  },
-  {
-    "tag_name": "v0.19.0",
-    "assets": [
-      {
-        "name": "Waudio-0.19.0-arm64.apk",
-        "size": 48396250,
-        "digest": "sha256:8a594ae51e6cd7b5f473392ef643fb61159ed953adc2deb0bd4562efa9155f56",
-        "browser_download_url": "https://github.com/WalalaYera/Waudio/releases/download/v0.19.0/Waudio-0.19.0-arm64.apk"
       }
     ]
   }
